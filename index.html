@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Meteo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1E3A5F">
+<link rel="apple-touch-icon" href="icona.png">
+<link rel="icon" href="icona.png">
+<title>Meteo</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:#1E3A5F;-webkit-text-size-adjust:100%}
+body{margin:0;color:#fff;font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+#app{max-width:480px;min-height:100vh;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 28px);display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font-size:26px;font-weight:600}
+button,input{font-family:inherit}
+button{border:0;color:#fff;cursor:pointer}
+a{color:#fff;text-decoration:none}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #FFC266;outline-offset:2px}
+.sub{color:#DCE7F3;font-size:15px}
+.pic{color:#DCE7F3;font-size:13px}
+.box{background:rgba(255,255,255,.10);border-radius:20px;padding:16px}
+.tit{font-size:13px;font-weight:600;color:#DCE7F3;text-transform:uppercase;letter-spacing:.5px}
+.riga{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.scorri{display:flex;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.scorri::-webkit-scrollbar{display:none}
+.chips{gap:8px;margin:0 -18px;padding:0 18px;flex:none}
+.chip{flex:none;height:44px;padding:0 16px;border-radius:22px;font-size:15px;font-weight:600;background:rgba(255,255,255,.12)}
+.chip.on{background:#fff;color:#14253D}
+.tondo{width:44px;height:44px;border-radius:22px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;flex:none}
+.avviso{display:flex;align-items:center;gap:10px;background:#FFD08A;color:#2A1B00;border-radius:16px;padding:12px 14px;font-size:15px;font-weight:600}
+.adesso{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0 4px;text-align:center}
+.gradi{font-size:96px;font-weight:300;line-height:1;letter-spacing:-4px}
+.ora{flex:0 0 52px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:8px}
+.giorno{display:grid;grid-template-columns:48px 26px 34px minmax(0,1fr) 34px 16px;align-items:center;gap:8px;height:46px;border-top:1px solid rgba(255,255,255,.10)}
+.barra{height:6px;border-radius:3px;background:rgba(255,255,255,.15);position:relative;overflow:hidden}
+.barra i{position:absolute;top:0;bottom:0;border-radius:4px;background:#FFB547}
+.griglia{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tre{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.num{font-size:26px;font-weight:600}
+.carta{display:flex;flex-direction:column;gap:6px}
+.indietro{display:inline-flex;align-items:center;gap:4px;height:44px;align-self:flex-start;padding:0 10px 0 0;background:none;font-size:16px}
+.tab .r{display:grid;gap:8px;align-items:center;min-height:42px;border-top:1px solid rgba(255,255,255,.10);font-size:15px;white-space:nowrap}
+.tab .t{min-height:28px;border:0;font-size:12px;font-weight:600;color:#DCE7F3}
+.tab .ora-adesso{background:rgba(255,255,255,.14);margin:0 -10px;padding:0 10px;border-radius:10px}
+.tab{padding:12px 16px}
+.dx{text-align:right}
+.voce{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-top:1px solid rgba(255,255,255,.10)}
+.voce:first-child{border:0}
+.voce b{font-weight:600}
+input{height:48px;width:100%;border-radius:14px;border:1px solid rgba(255,255,255,.45);background:#fff;color:#14253D;padding:0 14px;font-size:16px}
+.trovata{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:52px;padding:6px 14px;border-radius:14px;background:rgba(255,255,255,.18);font-size:16px;text-align:left;margin-top:8px}
+.citta{display:flex;align-items:center;padding:8px 6px;border-radius:18px}
+.citta button{background:none;height:52px}
+.quad{width:44px;flex:none;padding:0;display:flex;align-items:center;justify-content:center}
+.pie{font-size:12px;color:#DCE7F3;text-align:center;line-height:1.5}
+.pie a{text-decoration:underline}
+.pie button{background:none;font-size:13px;text-decoration:underline;min-height:44px;padding:0 12px}
+svg{flex:none}
+#tira{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translate(-50%,-120px);z-index:9;background:#fff;color:#14253D;border-radius:20px;padding:10px 18px;font-size:14px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+</style>
+</head>
+<body>
+<div id="tira" role="status"></div>
+<main id="app"></main>
+<script>
+'use strict';
+/* ===== CITTÀ INIZIALI: si cambiano dall'app, restano salvate solo sul telefono ===== */
+const INIZIALI = [
+  { nome: 'Palermo', lat: 38.116, lon: 13.361 },
+  { nome: 'Catania', lat: 37.502, lon: 15.087 },
+  { nome: 'Siracusa', lat: 37.075, lon: 15.287 },
+  { nome: 'Roma', lat: 41.892, lon: 12.511 }
+];
+const MINUTI_VALIDI = 20; // dopo quanti minuti riscaricare i dati
+
+/* ===== MEMORIA DEL TELEFONO ===== */
+const leggi = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const salva = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const id = c => c.lat.toFixed(3) + ',' + c.lon.toFixed(3);
+let elenco = leggi('meteo.citta', null);
+if (!Array.isArray(elenco) || !elenco.length) elenco = INIZIALI;
+let attiva = id(elenco[0]);
+const dati = leggi('meteo.dati', {});
+const errori = {}, inCorso = {};
+
+/* ===== ICONE ===== */
+const NUVOLA = 'M17.5 15H8a4.5 4.5 0 1 1 1-8.9A5.5 5.5 0 0 1 19.5 8 3.5 3.5 0 0 1 17.5 15z';
+const ICONE = {
+  sole: ['#FFC266', 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'],
+  luna: ['#E6EDF5', 'M21 13A8.5 8.5 0 1 1 11 3a6.5 6.5 0 0 0 10 10z'],
+  poco: ['#FFE0B0', 'M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41M15.947 12.65a4 4 0 0 0-5.925-4.128M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6z'],
+  nuvola: ['#E6EDF5', 'M17.5 19H8a5 5 0 1 1 1.1-9.9A6 6 0 0 1 20 11.5 3.75 3.75 0 0 1 17.5 19z'],
+  nebbia: ['#E6EDF5', NUVOLA + 'M6 18h12M8 21h8'],
+  pioggia: ['#9CCBFF', NUVOLA + 'M8 18l-1 3M12 18l-1 3M16 18l-1 3'],
+  neve: ['#FFFFFF', NUVOLA + 'M8 18.5h.01M12 18.5h.01M16 18.5h.01M10 21.500h.01M14 21.500h.01'],
+  temporale: ['#FFD08A', NUVOLA + 'M13 13l-3 4h4l-3 5']
+};
+const svg = (d, col, dim, sp = 2, extra = '') => `<svg width="${dim}" height="${dim}" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="${sp}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}><path d="${d}"/></svg>`;
+const freccia = svg('M9 6l6 6-6 6', '#DCE7F3', 16);
+const ventola = (gradi, dim = 18) => gradi == null ? '' : svg('M12 20V4M6 10l6-6 6 6', '#FFB547', dim, 2.5, `style="transform:rotate(${gradi + 180}deg)"`);
+
+function cielo(cod, notte) {
+  if (cod == null) return ['nuvola', '—'];
+  if (cod === 0) return notte ? ['luna', 'Notte serena'] : ['sole', 'Sereno'];
+  if (cod === 1) return [notte ? 'luna' : 'sole', 'Quasi sereno'];
+  if (cod === 2) return [notte ? 'nuvola' : 'poco', 'Parzialmente nuvoloso'];
+  if (cod === 3) return ['nuvola', 'Nuvoloso'];
+  if (cod <= 48) return ['nebbia', 'Nebbia'];
+  if (cod <= 57) return ['pioggia', 'Pioviggine'];
+  if (cod <= 67) return ['pioggia', cod >= 65 ? 'Pioggia forte' : cod === 63 ? 'Pioggia' : 'Pioggia debole'];
+  if (cod <= 77) return ['neve', 'Neve'];
+  if (cod <= 82) return ['pioggia', cod === 82 ? 'Rovesci forti' : 'Rovesci'];
+  if (cod <= 86) return ['neve', 'Rovesci di neve'];
+  return ['temporale', cod > 95 ? 'Temporale con grandine' : 'Temporale'];
+}
+const icona = (cod, notte, dim, sp) => { const [col, d] = ICONE[cielo(cod, notte)[0]]; return svg(d, col, dim, sp); };
+
+/* ===== PAROLE E NUMERI ===== */
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const due = n => String(n).padStart(2, '0');
+const no = x => x == null || Number.isNaN(x);
+const g0 = x => no(x) ? '–' : (Math.round(x) || 0) + '°';
+const n0 = (x, u = '') => no(x) ? '–' : Math.round(x) + u;
+const n1 = x => no(x) ? '–' : (Math.round(x * 10) / 10).toLocaleString('it-IT', { maximumFractionDigits: 1 });
+const maxDi = a => { const v = a.filter(x => !no(x)); return v.length ? Math.max(...v) : null; };
+const minDi = a => { const v = a.filter(x => !no(x)); return v.length ? Math.min(...v) : null; };
+const DIR = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+const DIRL = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ovest', 'ovest', 'nord-ovest'];
+const dir = (g, l) => no(g) ? '–' : (l ? DIRL : DIR)[Math.round(g / 45) % 8];
+const scala = (x, s) => no(x) ? '–' : s.find(e => x < e[0])[1];
+const forza = v => scala(v, [[2, 'Calma'], [6, 'Bava'], [12, 'Leggera'], [20, 'Tesa'], [29, 'Moderato'], [39, 'Teso'], [50, 'Fresco'], [62, 'Forte'], [75, 'Burrasca'], [1e9, 'Tempesta']]);
+const mare = h => scala(h, [[.1, 'Calmo'], [.5, 'Poco mosso'], [1.25, 'Mosso'], [2.5, 'Molto mosso'], [4, 'Agitato'], [6, 'Molto agitato'], [1e9, 'Grosso']]);
+const intensita = x => no(x) ? '–' : x < .05 ? 'Assente' : x < 1 ? 'Debole' : x <= 4 ? 'Moderata' : 'Forte';
+const aria = u => no(u) ? '' : u > 75 ? 'Aria umida' : u < 40 ? 'Aria secca' : 'Nella norma';
+const uvt = u => scala(u, [[2.5, 'basso'], [5.5, 'moderato'], [7.5, 'alto'], [10.5, 'molto alto'], [1e9, 'estremo']]);
+const dataL = (t, corto) => { const s = new Date(t.slice(0, 10) + 'T12:00Z').toLocaleDateString('it-IT', corto ? { weekday: 'short', timeZone: 'UTC' } : { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); return s[0].toUpperCase() + s.slice(1); };
+
+/* ===== SCARICO DATI (Open-Meteo) =====
+   ICON-2I (Italia, 2 km) per i primi giorni, poi ECMWF. "base" riempie i buchi. */
+const COMUNI = ['temperature_2m', 'apparent_temperature', 'relative_humidity_2m', 'dew_point_2m', 'precipitation', 'weather_code', 'wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m'];
+async function prendi(url) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000);
+  try {
+    const r = await fetch(url, { signal: stop.signal });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+async function scarica(c) {
+  const k = id(c), pos = `latitude=${c.lat}&longitude=${c.lon}&timezone=auto`;
+  const F = 'https://api.open-meteo.com/v1/forecast?' + pos + '&forecast_days=7&hourly=' + COMUNI;
+  const esiti = await Promise.allSettled([
+    prendi(F + '&models=italia_meteo_arpae_icon_2i'),
+    prendi(F + ',precipitation_probability&models=ecmwf_ifs'),
+    prendi(F + ',precipitation_probability,uv_index'),
+    prendi('https://marine-api.open-meteo.com/v1/marine?' + pos + '&forecast_days=7&hourly=wave_height,wave_direction,wave_period,sea_surface_temperature')
+  ]);
+  const [icon, ec, base, mar] = esiti.map(e => e.status === 'fulfilled' && e.value.hourly ? e.value : null);
+  const guida = base || ec || icon;
+  if (!guida) throw new Error('nessun dato');
+  const fonti = [['ICON-2I', icon], ['ECMWF', ec], ['Open-Meteo', base]].filter(f => f[1])
+    .map(([nome, j]) => ({ nome, h: j.hourly, pos: new Map(j.hourly.time.map((t, i) => [t, i])) }));
+  const val = (f, v, t) => { const i = f.pos.get(t); return i == null || !f.h[v] ? null : f.h[v][i]; };
+  const primo = (v, t, prima) => { for (const f of prima ? [prima, ...fonti] : fonti) { const x = val(f, v, t); if (x != null) return x; } return null; };
+  // il mare vale solo se il punto trovato è vicino alla città (circa 15 km)
+  let onde = null;
+  if (mar && Math.hypot((mar.latitude - c.lat) * 111, (mar.longitude - c.lon) * 111 * Math.cos(c.lat * Math.PI / 180)) < 15 && mar.hourly.wave_height.some(x => x != null))
+    onde = new Map(mar.hourly.time.map((t, i) => [t, i]));
+  const ore = guida.hourly.time.map(t => {
+    const f = fonti.find(f => ['temperature_2m', 'precipitation', 'weather_code', 'wind_speed_10m'].every(v => val(f, v, t) != null));
+    const p = v => primo(v, t, f), i = onde ? onde.get(t) : null, m = v => i == null ? null : mar.hourly[v]?.[i] ?? null;
+    return { t, f: f ? f.nome : 'misto', T: p('temperature_2m'), P: p('apparent_temperature'), U: p('relative_humidity_2m'), R: p('dew_point_2m'), mm: p('precipitation'), pr: p('precipitation_probability'), c: p('weather_code'), v: p('wind_speed_10m'), d: p('wind_direction_10m'), g: p('wind_gusts_10m'), uv: p('uv_index'),
+      o: m('wave_height'), od: m('wave_direction'), op: m('wave_period'), oa: m('sea_surface_temperature') };
+  }).filter(o => o.T != null);
+  if (!ore.length) throw new Error('dati vuoti');
+  dati[k] = { preso: Date.now(), off: guida.utc_offset_seconds || 0, mare: !!onde, ore };
+}
+async function aggiorna(c, forza) {
+  const k = id(c), d = dati[k];
+  if (inCorso[k] || (!forza && d && Date.now() - d.preso < MINUTI_VALIDI * 60000)) return;
+  inCorso[k] = true;
+  if (k === attiva) disegna();
+  try { await scarica(c); delete errori[k]; } catch { errori[k] = true; }
+  delete inCorso[k];
+  const vive = new Set(elenco.map(id));
+  Object.keys(dati).forEach(x => { if (!vive.has(x)) delete dati[x]; });
+  salva('meteo.dati', dati);
+  disegna();
+}
+async function aggiornaTutte(forza) {
+  const a = elenco.find(c => id(c) === attiva);
+  await aggiorna(a, forza);
+  for (const c of elenco) if (id(c) !== attiva) await aggiorna(c, forza);
+}
+
+/* ===== SOLE E LUNA (calcolati sul telefono) ===== */
+const RAD = Math.PI / 180, sin = g => Math.sin(g * RAD), cos = g => Math.cos(g * RAD);
+const giulia = ms => ms / 864e5 - 10957.5;
+function solePos(d) { const M = 357.529 + .98560028 * d; return { lon: 280.459 + .98564736 * d + 1.915 * sin(M) + .02 * sin(2 * M), lat: 0, M }; }
+function lunaPos(d) {
+  const L = 218.316 + 13.17639648 * d, M = 134.963 + 13.06499295 * d, F = 93.272 + 13.22935024 * d, s = solePos(d), D = L - (280.459 + .98564736 * d);
+  return { lon: L + 6.289 * sin(M) + 1.274 * sin(2 * D - M) + .658 * sin(2 * D) + .214 * sin(2 * M) - .186 * sin(s.M) - .114 * sin(2 * F), lat: 5.128 * sin(F) + .281 * sin(M + F) + .278 * sin(M - F) + .173 * sin(2 * D - F) };
+}
+function altezza(pos, ms, c) {
+  const d = giulia(ms), p = pos(d), e = 23.439 - 4e-7 * d;
+  const ar = Math.atan2(sin(p.lon) * cos(e) - Math.tan(p.lat * RAD) * sin(e), cos(p.lon)) / RAD;
+  const de = Math.asin(sin(p.lat) * cos(e) + cos(p.lat) * sin(e) * sin(p.lon)) / RAD;
+  const H = 280.46062 + 360.98564737 * d + c.lon - ar;
+  return Math.asin(sin(c.lat) * sin(de) + cos(c.lat) * cos(de) * cos(H)) / RAD;
+}
+function passaggi(pos, inizio, c, soglia) {
+  const r = { su: null, giu: null }, P = 3e5;
+  let a = altezza(pos, inizio, c) - soglia;
+  for (let i = 1; i <= 288; i++) {
+    const b = altezza(pos, inizio + i * P, c) - soglia;
+    if (a < 0 !== b < 0) { const t = inizio + (i - 1 + a / (a - b)) * P; if (b >= 0) r.su ??= t; else r.giu ??= t; }
+    a = b;
+  }
+  return r;
+}
+const cacheSole = {};
+function sole(c, off, giorno) {
+  const k = id(c) + off + giorno;
+  if (cacheSole[k]) return cacheSole[k];
+  const m = Date.parse(giorno + 'T00:00Z') - off * 1000, p = s => passaggi(solePos, m, c, s);
+  const o = p(-.833), luce = p(-6), oro = p(6), l = passaggi(lunaPos, m, c, .125);
+  const d = giulia(m + 432e5), el = (((lunaPos(d).lon - solePos(d).lon) % 360) + 360) % 360;
+  return cacheSole[k] = { alba: o.su, tram: o.giu, prima: luce.su, ultima: luce.giu, oro: oro.giu, mezzo: o.su && o.giu ? (o.su + o.giu) / 2 : null, lsu: l.su, lgiu: l.giu, el };
+}
+const hm = (ms, off) => { if (!ms) return '–'; const d = new Date(Math.round(ms / 6e4) * 6e4 + off * 1000); return d.getUTCHours() + ':' + due(d.getUTCMinutes()); };
+const durata = ms => { const m = Math.round(ms / 6e4); return Math.floor(m / 60) + ' h ' + due(m % 60) + ' min'; };
+function fase(el) {
+  const q = Math.round(el / 90) % 4;
+  if (Math.abs(((el + 45) % 90) - 45) < 6.5) return ['Luna nuova', 'Primo quarto', 'Luna piena', 'Ultimo quarto'][q];
+  return ['Falce crescente', 'Gibbosa crescente', 'Gibbosa calante', 'Falce calante'][Math.floor(el / 90)];
+}
+function disegnoLuna(el, sud) {
+  const cr = el < 180, f = cos(el), rx = Math.abs(f) * 10; // f>0: falce
+  const dx = `M12 2A10 10 0 0 1 12 22A${rx} 10 0 0 ${f > 0 ? 0 : 1} 12 2z`;
+  return `<svg width="60" height="60" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="rgba(255,255,255,.15)"/><path d="${dx}" fill="#E6EDF5" ${cr !== !!sud ? '' : 'transform="matrix(-1 0 0 1 24 0)"'}/></svg>`;
+}
+
+/* ===== PREPARAZIONE ===== */
+function quadro(c) {
+  const d = dati[id(c)];
+  if (!d) return null;
+  const loc = new Date(Date.now() + d.off * 1000).toISOString(), oggi = loc.slice(0, 10), adessoT = loc.slice(0, 13) + ':00';
+  const i = d.ore.findIndex(o => o.t === adessoT);
+  if (i < 0) return null; // dati troppo vecchi
+  const notte = t => { const s = sole(c, d.off, t.slice(0, 10)); if (!s.alba || !s.tram) return altezza(solePos, Date.parse(t + 'Z') - d.off * 1000, c) < -.833; const x = Date.parse(t + 'Z') - d.off * 1000; return x + 18e5 < s.alba || x + 18e5 > s.tram; };
+  const giorni = [...new Set(d.ore.map(o => o.t.slice(0, 10)))].filter(g => g >= oggi).map(g => {
+    const ore = d.ore.filter(o => o.t.startsWith(g)), mm = ore.reduce((s, o) => s + (o.mm || 0), 0);
+    return { g, ore, mm, min: minDi(ore.map(o => o.T)), max: maxDi(ore.map(o => o.T)), v: maxDi(ore.map(o => o.v)), r: maxDi(ore.map(o => o.g)), pr: maxDi(ore.map(o => o.pr)), cod: codice(ore, mm, notte) };
+  });
+  return { d, i, ora: d.ore[i], oggi, giorni, notte, min: loc.slice(11, 16) };
+}
+function codice(ore, mm, notte) { // il tempo che rappresenta la giornata
+  const c = ore.map(o => o.c).filter(x => x != null);
+  if (c.some(x => x >= 95)) return maxDi(c);
+  if (mm >= 1) { const b = ore.filter(o => o.c >= 51); if (b.length) return b.reduce((a, x) => (x.mm || 0) > (a.mm || 0) ? x : a).c; }
+  const lu = ore.filter(o => !notte(o.t) && o.c != null).map(o => o.c >= 51 ? 3 : o.c), v = (lu.length ? lu : c).sort((a, b) => a - b);
+  return v[Math.floor(v.length / 2)] ?? null;
+}
+function quandoOra(o, q) { return 'le ' + +o.t.slice(11, 13) + (o.t.slice(0, 10) !== q.oggi ? ' di domani' : ''); }
+function avviso(q) {
+  const f = q.d.ore.slice(q.i, q.i + 24), piove = o => o.mm >= .2, out = [];
+  const temp = f.find(o => o.c >= 95);
+  if (temp) out.push(temp === f[0] ? 'Temporale in corso o vicino' : 'Possibili temporali dal' + quandoOra(temp, q));
+  else if (piove(f[0])) { const fine = f.find(o => !piove(o)); out.push(fine ? 'Pioggia fino al' + quandoOra(fine, q) + ' circa' : 'Pioggia per tutte le prossime 24 ore'); }
+  else { const in_ = f.find(piove); if (in_) out.push('Pioggia dal' + quandoOra(in_, q) + ' circa'); }
+  const r = maxDi(f.map(o => o.g));
+  if (r >= 50) out.push('Raffiche fino a ' + Math.round(r) + ' km/h');
+  return out.join(' · ');
+}
+
+/* ===== PAGINE ===== */
+const app = document.getElementById('app');
+const indietro = `<button class="indietro" data-a="indietro">${svg('M15 6l-6 6 6 6', '#fff', 20)}Indietro</button>`;
+const nomeGiorno = (q, n) => n === 0 ? 'oggi' : n === 1 ? 'domani' : dataL(q.giorni[n].g).toLowerCase();
+const testa = (tit, q, n) => `${indietro}<div><h1>${tit} · ${n < 2 ? nomeGiorno(q, n) : dataL(q.giorni[n].g, 1).toLowerCase()}</h1><div class="sub">${esc(citta().nome)} · ${dataL(q.giorni[n].g)}</div></div>`;
+const sceltaGiorno = (q, pag, n) => `<div class="scorri chips">${q.giorni.map((g, i) => `<button class="chip${i === n ? ' on' : ''}" aria-pressed="${i === n}" data-a="cambiagiorno" data-v="${pag}/${i}">${i === 0 ? 'Oggi' : dataL(g.g, 1) + ' ' + +g.g.slice(8)}</button>`).join('')}</div>`;
+const citta = () => elenco.find(c => id(c) === attiva) || elenco[0];
+const tabella = (colonne, titoli, righe) => `<div class="box tab"><div class="r t" style="grid-template-columns:${colonne}">${titoli.map((t, i) => `<div${i && i === titoli.length - 1 ? ' class="dx"' : ''}>${t}</div>`).join('')}</div>${righe.map(r => `<div class="r${r.ora ? ' ora-adesso' : ''}" style="grid-template-columns:${colonne}">${r.h}</div>`).join('')}</div>`;
+const oraT = o => `<div class="sub">${o.t.slice(11, 16)}</div>`;
+const barra = (pc, col) => `<div class="barra" style="flex:1;height:8px"><i style="left:0;width:${pc}%;background:${col}"></i></div>`;
+const asse = '<div class="riga pic"><div>00</div><div>06</div><div>12</div><div>18</div><div>23</div></div>';
+const linea = (v, tetto) => { let su = false; return v.map((x, i) => { if (no(x)) { su = false; return ''; } const s = (su ? 'L' : 'M') + (i / 23 * 318 + 2).toFixed(1) + ' ' + (92 - x / tetto * 86).toFixed(1); su = true; return s; }).join(' '); };
+const fonte = ore => [...new Set(ore.map(o => o.f))].join(' + ');
+const piede = ore => `<div class="pie">Modello: ${fonte(ore)}<br>Dati: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> · ItaliaMeteo-ARPAE · ECMWF</div>`;
+
+const PAGINE = {
+  home(q) {
+    const c = citta(), d = dati[attiva];
+    const chips = `<div class="scorri chips">${elenco.map(x => { const w = quadro(x), on = id(x) === attiva; return `<button class="chip${on ? ' on' : ''}" aria-pressed="${on}" data-a="citta" data-v="${id(x)}">${esc(x.nome)}${w ? ' ' + g0(w.ora.T) : ''}</button>`; }).join('')}</div>`;
+    const capo = `<div class="riga"><div><h1 style="font-size:22px">${esc(c.nome)}</h1><div class="sub">${q ? dataL(q.oggi) + ' · ' + q.min : '&nbsp;'}</div></div><a class="tondo" href="#/citta" aria-label="Le mie città">${svg('M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', '#fff', 20)}</a></div>`;
+    if (!q) return capo + chips + `<div class="box" style="text-align:center;padding:40px 16px">${inCorso[attiva] || !errori[attiva] ? 'Carico le previsioni…' : 'Non riesco a scaricare i dati.<br>Controlla la connessione.<br><br><button class="chip" data-a="aggiorna">Riprova</button>'}</div>`;
+    const o = q.ora, nt = q.notte(o.t), g = q.giorni[0], av = avviso(q), s = sole(c, q.d.off, q.oggi);
+    const lo = minDi(q.giorni.map(x => x.min)), hi = maxDi(q.giorni.map(x => x.max)), amp = Math.max(1, hi - lo);
+    const prox = q.d.ore.slice(q.i, q.i + 24), mm = g.ore.filter(x => x.t >= o.t).reduce((a, x) => a + (x.mm || 0), 0), pr = maxDi(g.ore.filter(x => x.t >= o.t).map(x => x.pr));
+    const carta = (nome, p, v, n, largo) => `<a class="box carta" href="#/${p}/0"${largo ? ' style="grid-column:span 2"' : ''}><div class="riga"><div class="tit">${nome}</div>${freccia}</div><div class="num">${v}</div><div class="pic">${n}</div></a>`;
+    return capo + chips + (av ? `<div class="avviso">${svg('M12 4L2.5 20h19zM12 10v4M12 17h.01', '#2A1B00', 20)}<div>${av}</div></div>` : '') +
+      `<div class="adesso">${icona(o.c, nt, 88, 1.5)}<div class="gradi">${g0(o.T)}</div><div style="font-size:18px;font-weight:500">${cielo(o.c, nt)[1]}</div><div class="sub">Max ${g0(g.max)} · Min ${g0(g.min)} · Percepita ${g0(o.P)}</div></div>
+      <div class="box" style="padding-right:0"><div class="riga" style="padding:0 16px 12px 0"><div class="tit">Prossime ore</div><div class="pic">Scorri ‹ ›</div></div>
+      <div class="scorri" id="ore" style="gap:6px;padding-right:16px">${prox.map((h, i) => `<div class="ora"><div class="pic">${i ? h.t.slice(11, 13) : 'Ora'}</div>${icona(h.c, q.notte(h.t), 24)}<div style="font-weight:600">${g0(h.T)}</div><div style="font-size:12px;color:#9CCBFF;height:15px">${h.mm >= .1 ? n1(h.mm) + ' mm' : ''}</div></div>`).join('')}</div></div>
+      <div class="box"><div class="tit" style="padding-bottom:10px">Prossimi ${q.giorni.length} giorni · tocca un giorno</div>${q.giorni.map((x, i) => `<a class="giorno" href="#/giorno/${i}"><div style="font-weight:500">${i ? dataL(x.g, 1) : 'Oggi'}</div>${icona(x.cod, false, 22)}<div class="sub dx">${g0(x.min)}</div><div class="barra"><i style="left:${(x.min - lo) / amp * 100}%;right:${(hi - x.max) / amp * 100}%"></i></div><div class="dx" style="font-weight:600">${g0(x.max)}</div>${freccia}</a>`).join('')}</div>
+      <div class="griglia">${carta('Vento', 'vento', n0(o.v, ' km/h'), 'Da ' + dir(o.d, 1))}${carta('Pioggia', 'pioggia', n0(pr, '%'), mm >= .1 ? n1(mm) + ' mm entro mezzanotte' : 'Non prevista oggi')}${carta('Umidità', 'umidita', n0(o.U, '%'), aria(o.U))}${carta('Alba / Tramonto', 'sole', hm(s.alba, q.d.off), 'Tramonto ' + hm(s.tram, q.d.off))}${q.d.mare && !no(o.o) ? carta('Mare', 'mare', 'Onde ' + n1(o.o) + ' m', mare(o.o) + (no(o.oa) ? '' : ' · acqua ' + g0(o.oa)), 1) : ''}</div>
+      <div class="pie">${errori[attiva] ? 'Aggiornamento non riuscito: questi sono gli ultimi dati salvati.<br>' : ''}<button data-a="aggiorna">${inCorso[attiva] ? 'Aggiorno…' : 'Aggiornato alle ' + new Date(d.preso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + ' · tocca per aggiornare'}</button><br>Previsioni, non allerte ufficiali<br>Dati: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> · ItaliaMeteo-ARPAE · ECMWF</div>`;
+  },
+  giorno(q, n) {
+    const g = q.giorni[n], um = g.ore.map(o => o.U).filter(x => !no(x)), c3 = (t, v) => `<div class="box" style="padding:12px;border-radius:16px"><div class="pic">${t}</div><div style="font-size:18px;font-weight:600;margin-top:4px">${v}</div></div>`;
+    return `${indietro}<div style="display:flex;align-items:center;gap:16px">${icona(g.cod, false, 72, 1.5)}<div><h1>${dataL(g.g)}</h1><div>${cielo(g.cod, false)[1]}</div><div class="sub">Max ${g0(g.max)} · Min ${g0(g.min)}</div></div></div>${sceltaGiorno(q, 'giorno', n)}
+      <div class="tre">${c3('Pioggia', n1(g.mm) + ' mm')}${c3('Vento max', n0(g.v, ' km/h'))}${c3('Umidità', um.length ? Math.round(um.reduce((a, b) => a + b) / um.length) + '%' : '–')}</div>` +
+      tabella('42px 20px 30px 30px minmax(0,1fr) 58px', ['Ora', '', 'Temp', 'Perc.', 'Pioggia', 'Vento'], g.ore.map(o => ({ ora: o === q.ora, h: `${oraT(o)}${icona(o.c, q.notte(o.t), 20)}<div style="font-weight:600">${g0(o.T)}</div><div class="sub">${g0(o.P)}</div><div style="font-size:13px"><span style="color:#9CCBFF">${n0(o.pr, '%')}</span> <b>${o.mm >= .1 ? n1(o.mm) + ' mm' : ''}</b></div><div class="dx pic">${n0(o.v, ' km/h')}</div>` }))) + piede(g.ore);
+  },
+  vento(q, n) {
+    const g = q.giorni[n], o = n ? g.ore.reduce((a, x) => x.v > a.v ? x : a) : q.ora, tetto = Math.max(20, maxDi(g.ore.map(x => Math.max(x.g || 0, x.v || 0))) || 0), P = f => linea(Array.from({ length: 24 }, (_, i) => g.ore.find(x => +x.t.slice(11, 13) === i)?.[f]), tetto);
+    return testa('Vento', q, n) + sceltaGiorno(q, 'vento', n) + `<div class="box" style="display:flex;align-items:center;gap:20px"><div style="width:96px;height:96px;border-radius:48px;border:2px solid rgba(255,255,255,.25);position:relative;display:flex;align-items:center;justify-content:center;flex:none"><div class="pic" style="position:absolute;top:3px;font-size:11px">N</div>${ventola(o.d, 44)}</div><div><div class="pic">${n ? 'Massimo, alle ' + o.t.slice(11, 16) : 'Adesso'}</div><div style="font-size:34px;font-weight:600">${n0(o.v, ' km/h')}</div><div>Da ${dir(o.d, 1)} · ${forza(o.v).toLowerCase()}</div><div class="sub">Raffiche fino a ${n0(g.r, ' km/h')}</div></div></div>
+      <div class="box"><div class="riga" style="font-size:13px;padding-bottom:8px"><b>Andamento della giornata</b><span class="pic">massimo ${n0(tetto)} km/h</span></div><svg width="100%" viewBox="0 0 322 96" fill="none" stroke-linejoin="round" stroke-linecap="round" role="img" aria-label="Vento e raffiche ora per ora"><path d="${P('g')}" stroke="#C9D6E6" stroke-width="2" stroke-dasharray="3 5"/><path d="${P('v')}" stroke="#FFB547" stroke-width="3"/></svg>${asse}<div class="pic" style="margin-top:6px">Gialla: vento medio · tratteggiata: raffiche</div></div>` +
+      tabella('44px 46px 66px 58px minmax(0,1fr)', ['Ora', 'Da', 'Media', 'Raffiche', 'Forza'], g.ore.map(h => ({ ora: h === q.ora, h: `${oraT(h)}<div style="display:flex;align-items:center;gap:3px">${ventola(h.d)}${dir(h.d)}</div><div style="font-weight:600">${n0(h.v, ' km/h')}</div><div class="pic">${n0(h.g, ' km/h')}</div><div class="dx pic">${forza(h.v)}</div>` }))) + `<div class="pie">La freccia indica verso dove soffia il vento</div>` + piede(g.ore);
+  },
+  pioggia(q, n) {
+    const g = q.giorni[n], b = g.ore.filter(o => o.mm >= .1), in_ = b[0], top = b.length ? b.reduce((a, x) => x.mm > a.mm ? x : a) : null, col = x => x < 1 ? '#CFE5FF' : x <= 4 ? '#7FB8FF' : '#3D8BFF';
+    const c2 = (t, v, s) => `<div class="box" style="border-radius:16px;padding:14px"><div class="pic">${t}</div><div style="font-size:24px;font-weight:600;margin:4px 0">${v}</div><div class="pic">${s}</div></div>`, q3 = (c, t) => `<div style="display:flex;align-items:center;gap:6px"><div style="width:12px;height:12px;border-radius:3px;background:${c}"></div>${t}</div>`;
+    return testa('Pioggia', q, n) + sceltaGiorno(q, 'pioggia', n) + `<div class="griglia" style="gap:8px">${c2('Totale del giorno', n1(g.mm) + ' mm', b.length ? b.length + (b.length > 1 ? ' ore' : ' ora') + ' con pioggia' : 'Giornata asciutta')}${c2('Inizio pioggia', in_ ? '~ ' + in_.t.slice(11, 16) : 'Nessuna', top ? 'Più forte alle ' + top.t.slice(11, 13) : 'Probabilità max ' + n0(g.pr, '%'))}</div><div class="pic" style="display:flex;gap:14px;flex-wrap:wrap">${q3('#CFE5FF', 'Debole &lt; 1 mm/h')}${q3('#7FB8FF', 'Moderata 1–4')}${q3('#3D8BFF', 'Forte &gt; 4')}</div>` +
+      tabella('46px 44px minmax(0,1fr) 40px', ['Ora', 'Prob.', 'Intensità', 'mm/h'], g.ore.map(h => ({ ora: h === q.ora, h: `${oraT(h)}<div style="color:#9CCBFF">${n0(h.pr, '%')}</div><div style="display:flex;align-items:center;gap:8px">${barra(Math.min(100, (h.mm || 0) / 6 * 100), col(h.mm || 0))}<div class="pic" style="width:62px">${intensita(h.mm)}</div></div><div class="dx" style="font-weight:600">${n1(h.mm)}</div>` }))) + piede(g.ore);
+  },
+  umidita(q, n) {
+    const g = q.giorni[n], o = n ? g.ore[12] || g.ore[0] : q.ora;
+    return testa('Umidità', q, n) + sceltaGiorno(q, 'umidita', n) + `<div class="box" style="display:flex;align-items:center;gap:20px">${svg('M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z', '#7FB8FF', 56, 1.8)}<div><div class="pic">${n ? 'A mezzogiorno' : 'Adesso'}</div><div style="font-size:34px;font-weight:600">${n0(o.U, '%')}</div><div>${aria(o.U)}</div><div class="sub">Punto di rugiada ${g0(o.R)}</div></div></div>` +
+      tabella('46px 48px minmax(0,1fr) 60px', ['Ora', 'Umid.', '', 'Rugiada'], g.ore.map(h => ({ ora: h === q.ora, h: `${oraT(h)}<div style="font-weight:600">${n0(h.U, '%')}</div>${barra(h.U || 0, '#7FB8FF')}<div class="dx sub">${g0(h.R)}</div>` }))) + piede(g.ore);
+  },
+  sole(q, n) {
+    const c = citta(), g = q.giorni[n], off = q.d.off, s = sole(c, off, g.g), ora = Date.now(), uv = maxDi(g.ore.map(o => o.uv)), dur = s.alba && s.tram ? s.tram - s.alba : 0;
+    const fr = !n && dur ? (ora - s.alba) / dur : -1, vis = fr >= 0 && fr <= 1, a = Math.PI * (1 - fr), px = 161 + 147 * Math.cos(a), py = 130 - 112 * Math.sin(a);
+    const tra = ms => { const m = Math.max(1, Math.round(ms / 6e4)), h = Math.floor(m / 60); return (h ? h + (h > 1 ? ' ore' : ' ora') + (m % 60 ? ' e ' : '') : '') + (m % 60 ? m % 60 + (m % 60 > 1 ? ' minuti' : ' minuto') : ''); };
+    const domani = q.giorni[1] && sole(c, off, q.giorni[1].g).alba;
+    const frase = n || !dur ? '' : ora < s.alba ? 'Il sole sorge tra ' + tra(s.alba - ora) + '.' : ora < s.tram ? 'Il sole tramonta tra ' + tra(s.tram - ora) + '.' : domani ? 'Il sole è tramontato. Sorge di nuovo tra ' + tra(domani - ora) + '.' : '';
+    const col = (t, v, al) => `<div style="text-align:${al}"><div class="pic">${t}</div><b style="font-weight:600">${v}</b></div>`, voce = (t, v) => `<div class="voce"><span class="sub">${t}</span><b>${v}</b></div>`;
+    const luna = [['Sorge', s.lsu], ['tramonta', s.lgiu]].filter(x => x[1]).sort((a, b) => a[1] - b[1]).map(x => x[0].toLowerCase() + ' alle ' + hm(x[1], off)).join(' · ');
+    return testa('Sole e luna', q, n) + sceltaGiorno(q, 'sole', n) + `<div class="box" style="display:flex;flex-direction:column;gap:8px"><svg width="100%" viewBox="0 0 322 150" fill="none" role="img" aria-label="Percorso del sole"><path d="M14 130A147 112 0 0 1 308 130" stroke="#FFB547" stroke-width="2" stroke-dasharray="4 6"/><path d="M0 130H322" stroke="rgba(255,255,255,.35)" stroke-width="1.5"/><circle cx="161" cy="18" r="4" fill="#FFB547"/>${vis ? `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="10" fill="#FFB547"/>` : ''}</svg><div class="riga">${col('Alba', hm(s.alba, off), 'left')}${col('Ore di luce', dur ? durata(dur) : '–', 'center')}${col('Tramonto', hm(s.tram, off), 'right')}</div>${frase ? `<div class="sub" style="font-size:14px">${frase}</div>` : ''}</div>
+      <div class="box" style="padding:8px 16px">${voce('Prima luce', hm(s.prima, off))}${voce('Mezzogiorno solare', hm(s.mezzo, off))}${voce('Ora dorata (foto)', hm(s.oro, off) + ' – ' + hm(s.tram, off))}${voce('Ultima luce', hm(s.ultima, off))}${voce('Indice UV massimo', no(uv) ? '–' : Math.round(uv) + ' · ' + uvt(uv))}</div>
+      <div class="box" style="display:flex;align-items:center;gap:16px">${disegnoLuna(s.el, c.lat < 0)}<div><div style="font-size:18px;font-weight:600">${fase(s.el)}</div><div class="sub" style="font-size:14px">Illuminata al ${Math.round((1 - cos(s.el)) * 50)}%</div><div class="sub" style="font-size:14px">${luna ? luna[0].toUpperCase() + luna.slice(1) : ''}</div></div></div><div class="pie">Orari calcolati, possono variare di qualche minuto</div>`;
+  },
+  mare(q, n) {
+    const g = q.giorni[n], v = g.ore.filter(o => !no(o.o));
+    if (!v.length) return testa('Mare', q, n) + sceltaGiorno(q, 'mare', n) + '<div class="box">Dati del mare non disponibili per questo giorno.</div>';
+    const o = n || no(q.ora.o) ? v.reduce((a, x) => x.o > a.o ? x : a) : q.ora, mx = maxDi(v.map(x => x.o)), tetto = Math.max(1, mx), p = linea(Array.from({ length: 24 }, (_, i) => g.ore.find(x => +x.t.slice(11, 13) === i)?.o), tetto);
+    const c2 = (t, x) => `<div class="box" style="border-radius:16px;padding:14px"><div class="pic">${t}</div><div style="font-size:24px;font-weight:600;margin-top:4px">${x}</div></div>`;
+    return testa('Mare', q, n) + sceltaGiorno(q, 'mare', n) + `<div class="box"><div class="pic">${o === q.ora ? 'Adesso' : 'Massimo, alle ' + o.t.slice(11, 16)}</div><div style="font-size:34px;font-weight:600">Onde ${n1(o.o)} m</div><div>${mare(o.o)} · da ${dir(o.od, 1)}</div><div class="sub">Massimo del giorno ${n1(mx)} m</div><svg width="100%" viewBox="0 0 322 96" role="img" aria-label="Altezza delle onde nella giornata" style="margin-top:10px"><path d="${p}" fill="none" stroke="#9CCBFF" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>${asse}</div><div class="griglia" style="gap:8px">${c2('Acqua', g0(o.oa))}${c2('Tempo tra le onde', no(o.op) ? '–' : Math.round(o.op) + ' secondi')}</div>` +
+      tabella('48px 56px 56px minmax(0,1fr)', ['Ora', 'Onde', 'Da', 'Stato'], v.map(h => ({ ora: h === q.ora, h: `${oraT(h)}<div style="font-weight:600">${n1(h.o)} m</div><div style="display:flex;align-items:center;gap:4px">${ventola(h.od)}${dir(h.od)}</div><div class="dx pic">${mare(h.o)}</div>` }))) + '<div class="pie">Valori indicativi, non per la navigazione<br>Dati: Open-Meteo.com</div>';
+  },
+  citta() {
+    return `${indietro}<div><h1>Le mie città</h1><div class="sub">Quella con la stella si apre all'avvio</div></div><div><label for="cerca" class="sub">Aggiungi una città</label><input id="cerca" type="text" autocomplete="off" autocorrect="off" placeholder="Scrivi il nome, es. Messina" style="margin-top:8px"><div id="trovate" aria-live="polite"></div></div><div id="lista" style="display:flex;flex-direction:column;gap:10px">${listaCitta()}</div>`;
+  }
+};
+const listaCitta = () => elenco.map((c, i) => {
+  const w = quadro(c), k = id(c), nt = w && w.notte(w.ora.t);
+  return `<div class="box citta"><button class="quad" data-a="stella" data-v="${k}" aria-pressed="${!i}" aria-label="Apri ${esc(c.nome)} all'avvio">${svg('M12 3l2.8 5.700 6.200.900-4.500 4.400 1.100 6.200L12 17.300l-5.600 2.900 1.100-6.200L3 9.600l6.200-.9z', '#FFB547', 22, 2, i ? '' : 'style="fill:#FFB547"')}</button><button data-a="apri" data-v="${k}" style="flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;padding:0 6px"><span style="flex:1;min-width:0"><span style="display:block;font-size:17px;font-weight:600">${esc(c.nome)}</span><span class="pic">${w ? cielo(w.ora.c, nt)[1] : ''}</span></span>${w ? icona(w.ora.c, nt, 24) : ''}<span style="font-size:22px;font-weight:600">${w ? g0(w.ora.T) : ''}</span></button>${elenco.length > 1 ? `<button class="quad" data-a="togli" data-v="${k}" aria-label="Togli ${esc(c.nome)}">${svg('M6 6l12 12M18 6L6 18', '#DCE7F3', 20)}</button>` : ''}</div>`;
+}).join('');
+
+/* ===== DISEGNO E COMANDI ===== */
+let vista = null, scrollHome = 0, passi = 0;
+function disegna() {
+  const [pag0, n0_] = location.hash.replace(/^#\/?/, '').split('/'), q = quadro(citta());
+  let pag = PAGINE[pag0] ? pag0 : 'home';
+  if (!q && pag !== 'citta') pag = 'home';
+  const n = q ? Math.min(Math.max(0, parseInt(n0_) || 0), q.giorni.length - 1) : 0;
+  const nuova = pag + '/' + n + '/' + attiva, cambio = nuova !== vista;
+  // mentre si scrive il nome di una città si aggiorna solo la lista
+  if (!cambio && pag === 'citta') { document.getElementById('lista').innerHTML = listaCitta(); return; }
+  const chipX = app.querySelector('.chips')?.scrollLeft || 0, oreX = document.getElementById('ore')?.scrollLeft || 0, y = scrollY;
+  if (vista?.startsWith('home') && !nuova.startsWith('home')) scrollHome = y;
+  app.innerHTML = PAGINE[pag](q, n);
+  let col = '#1E3A5F';
+  if (pag === 'home' && q) { const t = cielo(q.ora.c)[0], nt = q.notte(q.ora.t); col = ['pioggia', 'temporale', 'neve'].includes(t) ? (nt ? '#232C38' : '#3F4C5A') : nt ? '#131F3A' : t === 'sole' ? '#1A5490' : col; }
+  document.documentElement.style.background = col;
+  document.querySelector('meta[name=theme-color]').content = col;
+  const riga = app.querySelector('.chips'), stessa = vista && vista.split('/')[0] === pag;
+  if (riga) { riga.scrollLeft = stessa ? chipX : 0; const on = riga.querySelector('.on'); if (on && cambio) { const a = on.offsetLeft - riga.offsetLeft; if (a < riga.scrollLeft || a + on.offsetWidth > riga.scrollLeft + riga.clientWidth) riga.scrollLeft = a - 18; } }
+  if (!cambio) { const o = document.getElementById('ore'); if (o) o.scrollLeft = oreX; scrollTo(0, y); }
+  else if (!stessa) scrollTo(0, pag === 'home' ? scrollHome : 0);
+  vista = nuova;
+}
+const trova = k => elenco.find(c => id(c) === k);
+let risultati = [], giro = 0, attesa;
+const AZIONI = {
+  indietro() { if (passi > 0) { passi -= 2; history.back(); } else location.replace('#/'); },
+  cambiagiorno(v) { passi--; location.replace('#/' + v); },
+  citta(v) { attiva = v; disegna(); aggiorna(citta()); },
+  apri(v) { attiva = v; scrollHome = 0; AZIONI.indietro(); aggiorna(citta()); },
+  aggiorna() { aggiornaTutte(true); },
+  stella(v) { const c = trova(v); elenco = [c, ...elenco.filter(x => x !== c)]; salva('meteo.citta', elenco); disegna(); },
+  togli(v) { const c = trova(v); if (elenco.length < 2 || !confirm('Togliere ' + c.nome + ' dalle tue città?')) return; elenco = elenco.filter(x => x !== c); if (attiva === v) attiva = id(elenco[0]); salva('meteo.citta', elenco); vista = 'citta/0/' + attiva; disegna(); },
+  aggiungi(v) { const c = risultati[v]; if (!c) return; if (!trova(id(c))) { elenco = [...elenco, c]; salva('meteo.citta', elenco); } document.getElementById('cerca').value = ''; document.getElementById('trovate').innerHTML = ''; disegna(); aggiorna(c); }
+};
+app.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) AZIONI[b.dataset.a](b.dataset.v); });
+app.addEventListener('input', e => {
+  if (e.target.id !== 'cerca') return;
+  const t = e.target.value.trim(), mio = ++giro, dove = document.getElementById('trovate');
+  clearTimeout(attesa);
+  if (t.length < 2) { dove.innerHTML = ''; return; }
+  attesa = setTimeout(async () => {
+    let h;
+    try {
+      const j = await prendi('https://geocoding-api.open-meteo.com/v1/search?count=6&language=it&name=' + encodeURIComponent(t));
+      if (mio !== giro) return;
+      risultati = (j.results || []).map(r => ({ nome: r.name, lat: +r.latitude.toFixed(3), lon: +r.longitude.toFixed(3) }));
+      h = (j.results || []).map((r, i) => `<button class="trovata" data-a="aggiungi" data-v="${i}"><span>${esc(r.name)}<br><span class="pic">${esc([r.admin2, r.admin1, r.country].filter(Boolean).join(', '))}</span></span><b>${trova(id(risultati[i])) ? 'Già presente' : '+ Aggiungi'}</b></button>`).join('') || '<p class="pic">Nessuna città trovata.</p>';
+    } catch { if (mio !== giro) return; h = '<p class="pic">Ricerca non riuscita: controlla la connessione.</p>'; }
+    dove.innerHTML = h;
+  }, 350);
+});
+/* ===== TIRA GIÙ PER AGGIORNARE (solo dall'icona sulla Home: nel browser c'è già il suo) ===== */
+const tira = document.getElementById('tira'), SOGLIA = 90;
+let ty = null, tx = 0, tirato = 0, aggiornando = false;
+const mostra = (y, testo, morbido) => { tira.style.transition = morbido ? 'transform .25s' : 'none'; tira.style.transform = `translate(-50%,${y}px)`; if (testo) tira.textContent = testo; };
+if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) {
+  document.addEventListener('touchstart', e => { ty = !aggiornando && scrollY <= 0 && e.touches.length === 1 && !location.hash.startsWith('#/citta') ? e.touches[0].clientY : null; tx = e.touches[0].clientX; tirato = 0; }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (ty == null) return;
+    const dy = e.touches[0].clientY - ty, dx = Math.abs(e.touches[0].clientX - tx);
+    if (tirato < 10 && (dx > 10 && dx > dy || dy < -10)) { ty = null; return; }
+    tirato = dy;
+    if (dy > 10) mostra(Math.min(0, dy * 1.3 - 120), dy >= SOGLIA ? 'Lascia per aggiornare' : 'Tira giù per aggiornare');
+    else mostra(-120);
+  }, { passive: true });
+  document.addEventListener('touchend', async () => {
+    if (ty == null) return;
+    ty = null;
+    if (tirato < SOGLIA) { mostra(-120, '', true); return; }
+    aggiornando = true;
+    mostra(0, 'Aggiorno…', true);
+    await aggiornaTutte(true);
+    mostra(0, errori[attiva] ? 'Aggiornamento non riuscito' : 'Aggiornato ✓');
+    setTimeout(() => { mostra(-120, '', true); aggiornando = false; }, 1200);
+  });
+  document.addEventListener('touchcancel', () => { ty = null; if (!aggiornando) mostra(-120, '', true); });
+}
+addEventListener('hashchange', () => { passi++; disegna(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { disegna(); aggiornaTutte(); } });
+setInterval(() => { if (!document.hidden) { disegna(); aggiornaTutte(); } }, 60000);
+disegna();
+aggiornaTutte();
+</script>
+</body>
+</html>
