@@ -33,7 +33,16 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #FFC2
 .chip{flex:none;height:44px;padding:0 16px;border-radius:22px;font-size:15px;font-weight:600;background:rgba(255,255,255,.12)}
 .chip.on{background:#fff;color:#14253D}
 .tondo{width:44px;height:44px;border-radius:22px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;flex:none}
-.avviso{display:flex;align-items:center;gap:10px;background:#FFD08A;color:#2A1B00;border-radius:16px;padding:12px 14px;font-size:15px;font-weight:600}
+.previsione{display:flex;align-items:center;gap:12px;background:rgba(156,203,255,.18);border-radius:16px;padding:12px 14px;font-size:15px}
+.allerta{display:flex;align-items:center;gap:12px;border-radius:18px;padding:14px}
+.allerta .a1{font-size:17px;font-weight:700}.allerta .a2{font-size:15px;font-weight:500;margin-top:2px}.allerta .a3{font-size:12px;margin-top:4px}
+.grigio{background:rgba(255,255,255,.14);border-radius:18px;padding:14px;display:flex;gap:12px}
+.verde{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 4px;margin:-8px 0}
+.fallito{background:#fff;color:#14253D;border-radius:16px;padding:12px 14px;font-size:15px;font-weight:600}
+.sito{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:24px;background:#fff;color:#14253D;font-size:15px;font-weight:600;padding:0 18px;text-align:center}
+.bollo{border-radius:12px;padding:6px 12px;font-size:13px;font-weight:700;flex:none}
+.gira{background:#fff}.gira svg{animation:gira 1s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
 .adesso{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0 4px;text-align:center}
 .gradi{font-size:96px;font-weight:300;line-height:1;letter-spacing:-4px}
 .ora{flex:0 0 52px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:8px}
@@ -193,10 +202,115 @@ async function aggiorna(c, forza) {
   salva('meteo.dati', dati);
   disegna();
 }
+let tutte = false; // vero mentre si aggiorna a mano
 async function aggiornaTutte(forza) {
-  const a = elenco.find(c => id(c) === attiva);
-  await aggiorna(a, forza);
-  for (const c of elenco) if (id(c) !== attiva) await aggiorna(c, forza);
+  if (forza) { tutte = true; disegna(); }
+  const meteo = async () => { await aggiorna(citta(), forza); for (const c of elenco) if (id(c) !== attiva) await aggiorna(c, forza); };
+  await Promise.all([meteo(), aggiornaAllerte(forza)]);
+  if (forza) { tutte = false; disegna(); }
+}
+
+/* ===== ALLERTE UFFICIALI (Dipartimento della Protezione Civile, licenza CC BY 4.0) =====
+   Bollettino di criticità: colori per zona. Bollettino di vigilanza: testo su venti e mari.
+   Regola: se qualcosa non si legge, si scrive "non disponibili", mai "nessuna allerta". */
+const DPC = 'https://raw.githubusercontent.com/pcm-dpc/DPC-Bollettini-Criticita-Idrogeologica-Idraulica/master/files/';
+const DPV = 'https://raw.githubusercontent.com/pcm-dpc/DPC-Bollettini-Vigilanza-Meteorologica/master/files/';
+const SITO = 'https://mappe.protezionecivile.gov.it/it/mappe-rischi/bollettino-di-criticita/';
+const RISCHI = { T: 'Per rischio temporali', G: 'Per rischio idrogeologico', I: 'Per rischio idraulico' };
+let allerte = leggi('meteo.allerte', null), errAll = false, allInCorso = false;
+if (!allerte || !allerte.zone || !allerte.nome) allerte = null;
+const giornoRoma = (piu = 0) => new Date(Date.now() + piu * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+
+// il nome dell'ultimo bollettino sta all'inizio del file "latest": si leggono pochi byte e si interrompe
+async function ultimoBollettino() {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000);
+  try {
+    const r = await fetch(DPC + 'all/latest_all.zip', { signal: stop.signal, cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const l = r.body.getReader();
+    let testo = '';
+    while (testo.length < 120) { const { done, value } = await l.read(); if (done) break; testo += String.fromCharCode(...value.slice(0, 200)); }
+    const m = testo.match(/(20\d{6}_\d{4})_/);
+    if (m) return m[1];
+    throw new Error('nome non trovato');
+  } catch {
+    const api = 'https://api.github.com/repos/pcm-dpc/DPC-Bollettini-Criticita-Idrogeologica-Idraulica/commits';
+    const [c] = await prendi(api + '?path=files/topojson&per_page=1');
+    const m = JSON.stringify((await prendi(api + '/' + c.sha)).files).match(/topojson\/(20\d{6}_\d{4})_/);
+    if (!m) throw new Error('nome non trovato');
+    return m[1];
+  } finally { clearTimeout(t); stop.abort(); }
+}
+const livello = x => { const m = /(NESSUNA ALLERTA|ALLERTA GIALLA|ALLERTA ARANCIONE|ALLERTA ROSSA)\s*$/i.exec(x || ''); return m ? ['NESSUNA ALLERTA', 'ALLERTA GIALLA', 'ALLERTA ARANCIONE', 'ALLERTA ROSSA'].indexOf(m[1].toUpperCase()) : null; };
+const pulito = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+function apriMappa(topo) { // da topojson a zone con i loro confini
+  const { scale: [sx, sy], translate: [tx, ty] } = topo.transform;
+  const archi = topo.arcs.map(a => { let x = 0, y = 0; return a.map(p => [(x += p[0]) * sx + tx, (y += p[1]) * sy + ty]); });
+  return Object.values(topo.objects)[0].geometries.map(g => ({ p: g.properties, linee: (g.arcs || []).flat(Infinity).map(i => archi[i < 0 ? ~i : i]) }));
+}
+function zoneDi(mappa, c) {
+  const kx = 111.2 * Math.cos(c.lat * Math.PI / 180), nome = pulito(c.nome);
+  const z = mappa.map(({ p, linee }) => {
+    let dentro = false, d = 1e9;
+    for (const l of linee) for (let i = 0; i < l.length; i++) {
+      const [x, y] = l[i];
+      d = Math.min(d, Math.hypot((x - c.lon) * kx, (y - c.lat) * 111.2));
+      if (i) { const [u, v] = l[i - 1]; if (v > c.lat !== y > c.lat && c.lon < (x - u) * (c.lat - v) / (y - v) + u) dentro = !dentro; }
+    }
+    return { p, dentro, d, comune: (p.Comuni || []).some(k => pulito(k) === nome) };
+  });
+  let mie = z.filter(a => a.dentro);
+  if (!mie.length) mie = z.filter(a => a.d < 5).sort((a, b) => a.d - b.d).slice(0, 1); // punto appena fuori costa
+  if (!mie.length) return null;
+  // un comune diviso tra più zone: si prendono tutte, vale il livello più alto
+  if (mie.some(a => a.comune)) mie = z.filter(a => mie.includes(a) || a.comune && a.d < 30);
+  const r = { zone: mie.map(a => a.p['Nome zona']) };
+  for (const k in RISCHI) { const v = mie.map(a => livello(a.p[RISCHI[k]])); r[k] = v.includes(null) ? null : Math.max(...v); }
+  return r;
+}
+async function vigilanza() {
+  for (const n of [0, -1]) {
+    const g = giornoRoma(n);
+    try {
+      const j = await prendi(DPV + g.replace(/-/g, '') + '.json');
+      const leggiTesto = x => { const o = {}; new DOMParser().parseFromString(x?.html_description || x?.html_descrition || '', 'text/html').querySelectorAll('p').forEach(p => { const m = /^\s*(Venti|Mari)\s*:?\s*([\s\S]+)/i.exec(p.textContent); if (m) o[m[1].toLowerCase()] = m[2].replace(/\s+/g, ' ').trim(); }); return o; };
+      return { g, oggi: leggiTesto(j.today), domani: leggiTesto(j.tomorrow) };
+    } catch {}
+  }
+  return null;
+}
+async function aggiornaAllerte(forza) {
+  const completo = () => allerte && elenco.every(c => id(c) in allerte.zone);
+  if (allInCorso || (!forza && completo() && !errAll && Date.now() - allerte.preso < MINUTI_VALIDI * 60000)) return;
+  allInCorso = true;
+  try {
+    const nome = await ultimoBollettino();
+    if (!completo() || allerte.nome !== nome) {
+      const lista = [...elenco], [a, b] = (await Promise.all(['today', 'tomorrow'].map(x => prendi(DPC + 'topojson/' + nome + '_' + x + '.json')))).map(apriMappa);
+      if (a.length < 100 || b.length < 100) throw new Error('mappa incompleta');
+      allerte = { nome, zone: Object.fromEntries(lista.map(c => [id(c), (o => o && { oggi: o, domani: zoneDi(b, c) })(zoneDi(a, c))])) };
+    }
+    allerte.preso = Date.now();
+    errAll = false;
+    allerte.vig = await vigilanza();
+    salva('meteo.allerte', allerte);
+  } catch { errAll = true; }
+  allInCorso = false;
+  disegna();
+  if (!errAll && !completo()) await aggiornaAllerte(); // città aggiunta nel frattempo
+}
+const massimo = g => Math.max(g.T, g.G, g.I);
+function statoAllerte(c) {
+  const z = allerte?.zone[id(c)];
+  if (z === null) return { tipo: 'fuori' };
+  if (!z) return { tipo: errAll ? 'nd' : 'attesa' };
+  const g = allerte.nome.replace(/^(\d{4})(\d\d)(\d\d).*/, '$1-$2-$3');
+  const oggi = g === giornoRoma() ? z.oggi : g === giornoRoma(-1) ? z.domani : null, domani = g === giornoRoma() ? z.domani : null;
+  if (!oggi || [oggi, domani].some(x => x && [x.T, x.G, x.I].includes(null))) return { tipo: 'nd' };
+  const vecchio = errAll && Date.now() - allerte.preso > 36e5, mx = Math.max(massimo(oggi), domani ? massimo(domani) : 0);
+  if (!mx && vecchio) return { tipo: 'nd' };
+  const boll = 'bollettino di ' + (g === giornoRoma() ? 'oggi' : 'ieri') + ', ' + allerte.nome.slice(9, 11) + ':' + allerte.nome.slice(11);
+  return { tipo: mx ? 'allerta' : 'nessuna', oggi, domani, boll, vecchio, zone: oggi.zone };
 }
 
 /* ===== SOLE E LUNA (calcolati sul telefono) ===== */
@@ -258,7 +372,7 @@ function quadro(c) {
     const ore = d.ore.filter(o => o.t.startsWith(g)), mm = ore.reduce((s, o) => s + (o.mm || 0), 0);
     return { g, ore, mm, min: minDi(ore.map(o => o.T)), max: maxDi(ore.map(o => o.T)), v: maxDi(ore.map(o => o.v)), r: maxDi(ore.map(o => o.g)), pr: maxDi(ore.map(o => o.pr)), cod: codice(ore, mm, notte) };
   });
-  return { d, i, ora: d.ore[i], oggi, giorni, notte, min: loc.slice(11, 16) };
+  return { d, i, ora: d.ore[i], oggi, giorni, notte };
 }
 function codice(ore, mm, notte) { // il tempo che rappresenta la giornata
   const c = ore.map(o => o.c).filter(x => x != null);
@@ -281,6 +395,22 @@ function avviso(q) {
 
 /* ===== PAGINE ===== */
 const app = document.getElementById('app');
+const COLORI = [['#2E7D4F', '#fff', 'Nessuna'], ['#FFD54A', '#2A1B00', 'Gialla'], ['#FF9A3D', '#2A1500', 'Arancione'], ['#C62828', '#fff', 'Rossa']];
+const quali = g => { const n = [['T', 'temporali'], ['G', 'rischio idrogeologico'], ['I', 'rischio idraulico']].filter(x => g[x[0]] === massimo(g)).map(x => x[1]), t = n.length > 1 ? n.slice(0, -1).join(', ') + ' e ' + n.at(-1) : n[0]; return t[0].toUpperCase() + t.slice(1); };
+const linkSito = `<a class="sito" href="${SITO}" target="_blank" rel="noopener">Apri il sito della Protezione Civile</a>`;
+const nonDisp = `<div class="grigio">${svg('M12 8v5M12 16h.01M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0', '#fff', 26)}<div style="flex:1"><b>Allerte non disponibili</b><div class="pic" style="margin:3px 0 12px">Non riesco a leggere il bollettino: non significa che non ci siano allerte.</div>${linkSito}</div></div>`;
+const fascia = (g, quando, s) => { const [f, t, n] = COLORI[massimo(g)]; return `<a class="allerta" href="#/allerte" style="background:${f};color:${t}">${svg('M12 4L2.5 20h19zM12 10v4M12 17h.01', t, 28)}<div style="flex:1"><div class="a1">Allerta ${n.toUpperCase()} · ${quando}</div><div class="a2">${quali(g)}</div><div class="a3">Protezione Civile · ${s.boll}${s.vecchio ? '<br>Non riesco a controllare se è cambiata' : ''}</div></div>${svg('M9 6l6 6-6 6', t, 18)}</a>`; };
+function riquadroAllerte(c) {
+  const s = statoAllerte(c);
+  if (s.tipo === 'nd') return nonDisp;
+  if (s.tipo === 'attesa') return '<div class="verde sub">Controllo le allerte…</div>';
+  if (s.tipo === 'fuori') return '<div class="verde sub">Allerte ufficiali solo per l’Italia</div>';
+  if (s.tipo === 'nessuna') return `<a class="verde sub" href="#/allerte">${svg('M5 12.500l4.500 4.500L19 7.500', '#7FE0A5', 20, 2.5)}<span style="flex:1">${s.domani ? 'Nessuna allerta per oggi e domani' : 'Nessuna allerta per oggi<br><span class="pic">Domani: bollettino atteso nel pomeriggio</span>'}</span>${freccia}</a>`;
+  const a = massimo(s.oggi), b = s.domani ? massimo(s.domani) : 0;
+  if (a && b && a === b && quali(s.oggi) === quali(s.domani)) return fascia(s.oggi, 'oggi e domani', s);
+  return (a ? fascia(s.oggi, 'oggi', s) : '') + (b ? fascia(s.domani, 'domani', s) : '');
+}
+const orario = ms => { const g = x => new Date(x).toLocaleDateString('sv-SE'), h = new Date(ms).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); return (g(ms) === g(Date.now()) ? '' : g(ms) === g(Date.now() - 864e5) ? 'ieri, ' : new Date(ms).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' }) + ', ') + h; };
 const indietro = `<button class="indietro" data-a="indietro">${svg('M15 6l-6 6 6 6', '#fff', 20)}Indietro</button>`;
 const nomeGiorno = (q, n) => n === 0 ? 'oggi' : n === 1 ? 'domani' : dataL(q.giorni[n].g).toLowerCase();
 const testa = (tit, q, n) => `${indietro}<div><h1>${tit} · ${n < 2 ? nomeGiorno(q, n) : dataL(q.giorni[n].g, 1).toLowerCase()}</h1><div class="sub">${esc(citta().nome)} · ${dataL(q.giorni[n].g)}</div></div>`;
@@ -296,21 +426,21 @@ const piede = ore => `<div class="pie">Modello: ${fonte(ore)}<br>Dati: <a href="
 
 const PAGINE = {
   home(q) {
-    const c = citta(), d = dati[attiva];
+    const c = citta(), d = dati[attiva], gira = tutte || inCorso[attiva];
     const chips = `<div class="scorri chips">${elenco.map(x => { const w = quadro(x), on = id(x) === attiva; return `<button class="chip${on ? ' on' : ''}" aria-pressed="${on}" data-a="citta" data-v="${id(x)}">${esc(x.nome)}${w ? ' ' + g0(w.ora.T) : ''}</button>`; }).join('')}</div>`;
-    const capo = `<div class="riga"><div><h1 style="font-size:22px">${esc(c.nome)}</h1><div class="sub">${q ? dataL(q.oggi) + ' · ' + q.min : '&nbsp;'}</div></div><a class="tondo" href="#/citta" aria-label="Le mie città">${svg('M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', '#fff', 20)}</a></div>`;
-    if (!q) return capo + chips + `<div class="box" style="text-align:center;padding:40px 16px">${inCorso[attiva] || !errori[attiva] ? 'Carico le previsioni…' : 'Non riesco a scaricare i dati.<br>Controlla la connessione.<br><br><button class="chip" data-a="aggiorna">Riprova</button>'}</div>`;
+    const capo = `<div class="riga"><div><h1 style="font-size:22px">${esc(c.nome)}</h1><div class="sub">${q ? dataL(q.oggi) : '&nbsp;'}</div><div class="pic">${gira ? 'Aggiorno i dati…' : d ? 'Ultimo aggiornamento: ' + orario(d.preso) : '&nbsp;'}</div></div><div style="display:flex;gap:10px"><button class="tondo${gira ? ' gira' : ''}" data-a="aggiorna" aria-label="Aggiorna">${svg('M20 11a8 8 0 1 0-2.300 6.300M20 5v6h-6', gira ? '#14253D' : '#fff', 21, 2, `style="animation-delay:-${Date.now() % 1000}ms"`)}</button><a class="tondo" href="#/citta" aria-label="Le mie città">${svg('M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', '#fff', 20)}</a></div></div>`;
+    if (!q) return capo + chips + riquadroAllerte(c) + `<div class="box" style="text-align:center;padding:40px 16px">${inCorso[attiva] || !errori[attiva] ? 'Carico le previsioni…' : 'Non riesco a scaricare i dati.<br>Controlla la connessione.<br><br><button class="chip" data-a="aggiorna">Riprova</button>'}</div>`;
     const o = q.ora, nt = q.notte(o.t), g = q.giorni[0], av = avviso(q), s = sole(c, q.d.off, q.oggi);
     const lo = minDi(q.giorni.map(x => x.min)), hi = maxDi(q.giorni.map(x => x.max)), amp = Math.max(1, hi - lo);
     const prox = q.d.ore.slice(q.i, q.i + 24), mm = g.ore.filter(x => x.t >= o.t).reduce((a, x) => a + (x.mm || 0), 0), pr = maxDi(g.ore.filter(x => x.t >= o.t).map(x => x.pr));
     const carta = (nome, p, v, n, largo) => `<a class="box carta" href="#/${p}/0"${largo ? ' style="grid-column:span 2"' : ''}><div class="riga"><div class="tit">${nome}</div>${freccia}</div><div class="num">${v}</div><div class="pic">${n}</div></a>`;
-    return capo + chips + (av ? `<div class="avviso">${svg('M12 4L2.5 20h19zM12 10v4M12 17h.01', '#2A1B00', 20)}<div>${av}</div></div>` : '') +
+    return capo + chips + (errori[attiva] && !gira ? `<div class="fallito">Aggiornamento non riuscito. Vedi i dati ${/^\d/.test(orario(d.preso)) && !/ /.test(orario(d.preso)) ? 'delle ' : 'di '}${orario(d.preso)}.</div>` : '') + riquadroAllerte(c) + (av ? `<div class="previsione">${/^Raff/.test(av) ? svg('M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8a2.500 2.500 0 1 1-2.500 2.500', '#9CCBFF', 22) : svg(ICONE[/tempor/i.test(av) ? 'temporale' : 'pioggia'][1], '#9CCBFF', 22)}<div><span class="pic">Previsione</span><br>${av}</div></div>` : '') +
       `<div class="adesso">${icona(o.c, nt, 88, 1.5)}<div class="gradi">${g0(o.T)}</div><div style="font-size:18px;font-weight:500">${cielo(o.c, nt)[1]}</div><div class="sub">Max ${g0(g.max)} · Min ${g0(g.min)} · Percepita ${g0(o.P)}</div></div>
       <div class="box" style="padding-right:0"><div class="riga" style="padding:0 16px 12px 0"><div class="tit">Prossime ore</div><div class="pic">Scorri ‹ ›</div></div>
       <div class="scorri" id="ore" style="gap:6px;padding-right:16px">${prox.map((h, i) => `<div class="ora"><div class="pic">${i ? h.t.slice(11, 13) : 'Ora'}</div>${icona(h.c, q.notte(h.t), 24)}<div style="font-weight:600">${g0(h.T)}</div><div style="font-size:12px;color:#9CCBFF;height:15px">${h.mm >= .1 ? n1(h.mm) + ' mm' : ''}</div></div>`).join('')}</div></div>
       <div class="box"><div class="tit" style="padding-bottom:10px">Prossimi ${q.giorni.length} giorni · tocca un giorno</div>${q.giorni.map((x, i) => `<a class="giorno" href="#/giorno/${i}"><div style="font-weight:500">${i ? dataL(x.g, 1) : 'Oggi'}</div>${icona(x.cod, false, 22)}<div class="sub dx">${g0(x.min)}</div><div class="barra"><i style="left:${(x.min - lo) / amp * 100}%;right:${(hi - x.max) / amp * 100}%"></i></div><div class="dx" style="font-weight:600">${g0(x.max)}</div>${freccia}</a>`).join('')}</div>
       <div class="griglia">${carta('Vento', 'vento', n0(o.v, ' km/h'), 'Da ' + dir(o.d, 1))}${carta('Pioggia', 'pioggia', n0(pr, '%'), mm >= .1 ? n1(mm) + ' mm entro mezzanotte' : 'Non prevista oggi')}${carta('Umidità', 'umidita', n0(o.U, '%'), aria(o.U))}${carta('Alba / Tramonto', 'sole', hm(s.alba, q.d.off), 'Tramonto ' + hm(s.tram, q.d.off))}${q.d.mare && !no(o.o) ? carta('Mare', 'mare', 'Onde ' + n1(o.o) + ' m', mare(o.o) + (no(o.oa) ? '' : ' · acqua ' + g0(o.oa)), 1) : ''}</div>
-      <div class="pie">${errori[attiva] ? 'Aggiornamento non riuscito: questi sono gli ultimi dati salvati.<br>' : ''}<button data-a="aggiorna">${inCorso[attiva] ? 'Aggiorno…' : 'Aggiornato alle ' + new Date(d.preso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + ' · tocca per aggiornare'}</button><br>Previsioni, non allerte ufficiali<br>Dati: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> · ItaliaMeteo-ARPAE · ECMWF</div>`;
+      <div class="pie">Meteo: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> · ItaliaMeteo-ARPAE · ECMWF<br>Allerte: Dipartimento della Protezione Civile</div>`;
   },
   giorno(q, n) {
     const g = q.giorni[n], um = g.ore.map(o => o.U).filter(x => !no(x)), c3 = (t, v) => `<div class="box" style="padding:12px;border-radius:16px"><div class="pic">${t}</div><div style="font-size:18px;font-weight:600;margin-top:4px">${v}</div></div>`;
@@ -355,6 +485,21 @@ const PAGINE = {
     return testa('Mare', q, n) + sceltaGiorno(q, 'mare', n) + `<div class="box"><div class="pic">${o === q.ora ? 'Adesso' : 'Massimo, alle ' + o.t.slice(11, 16)}</div><div style="font-size:34px;font-weight:600">Onde ${n1(o.o)} m</div><div>${mare(o.o)} · da ${dir(o.od, 1)}</div><div class="sub">Massimo del giorno ${n1(mx)} m</div><svg width="100%" viewBox="0 0 322 96" role="img" aria-label="Altezza delle onde nella giornata" style="margin-top:10px"><path d="${p}" fill="none" stroke="#9CCBFF" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>${asse}</div><div class="griglia" style="gap:8px">${c2('Acqua', g0(o.oa))}${c2('Tempo tra le onde', no(o.op) ? '–' : Math.round(o.op) + ' secondi')}</div>` +
       tabella('48px 56px 56px minmax(0,1fr)', ['Ora', 'Onde', 'Da', 'Stato'], v.map(h => ({ ora: h === q.ora, h: `${oraT(h)}<div style="font-weight:600">${n1(h.o)} m</div><div style="display:flex;align-items:center;gap:4px">${ventola(h.od)}${dir(h.od)}</div><div class="dx pic">${mare(h.o)}</div>` }))) + '<div class="pie">Valori indicativi, non per la navigazione<br>Dati: Open-Meteo.com</div>';
   },
+  allerte() {
+    const c = citta(), s = statoAllerte(c), capo = `${indietro}<div><h1>Allerte ufficiali</h1><div class="sub">${esc(c.nome)}${s.boll ? ' · ' + s.boll : ''}</div>${s.zone ? `<div class="pic" style="margin-top:4px">Zona: ${s.zone.map(esc).join(' / ')}</div>` : ''}</div>`;
+    const riga = (n, t, l) => `<div class="voce" style="min-height:58px"><div><div style="font-weight:600">${n}</div><div class="pic">${t}</div></div><span class="bollo" style="background:${COLORI[l][0]};color:${COLORI[l][1]}">${COLORI[l][2]}</span></div>`;
+    const giorno = (t, n, g) => `<div class="box"><div class="tit" style="padding-bottom:4px">${t} · ${dataL(giornoRoma(n)).replace(/ \S+$/, '')}</div>${g ? riga('Temporali', 'Rovesci forti, fulmini, allagamenti', g.T) + riga('Idrogeologico', 'Frane e allagamenti da pioggia', g.G) + riga('Idraulico', 'Piene dei corsi d’acqua', g.I) : '<div style="padding:8px 0">Bollettino non ancora pubblicato. Di solito esce entro le 16.</div>'}</div>`;
+    let corpo = s.tipo === 'nd' ? nonDisp : s.tipo === 'attesa' ? '<div class="box">Controllo le allerte…</div>' : s.tipo === 'fuori' ? '<div class="box">Il bollettino della Protezione Civile copre solo l’Italia.</div>' :
+      (s.vecchio ? '<div class="fallito">Non riesco a controllare se il bollettino è cambiato.</div>' : '') + giorno('Oggi', 0, s.oggi) + giorno('Domani', 1, s.domani);
+    const v = allerte?.vig;
+    if (v && s.tipo !== 'fuori') {
+      const o = v.g === giornoRoma() ? v.oggi : v.g === giornoRoma(-1) ? v.domani : null, dm = v.g === giornoRoma() ? v.domani : null;
+      const b = (t, x) => x && (x.venti || x.mari) ? `<div style="font-weight:600;margin-top:12px">${t}</div>${x.venti ? `<div class="sub" style="margin-top:4px"><b>Venti:</b> ${esc(x.venti)}</div>` : ''}${x.mari ? `<div class="sub" style="margin-top:4px"><b>Mari:</b> ${esc(x.mari)}</div>` : ''}` : '';
+      const t = b('Oggi', o) + b('Domani', dm);
+      if (t) corpo += `<div class="box"><div class="tit">Vento e mare in tutta Italia</div>${t}<div class="pic" style="margin-top:12px">Testo del bollettino di vigilanza della Protezione Civile. Non ha un colore di allerta.</div></div>`;
+    }
+    return capo + corpo + `<div class="box"><div class="tit" style="padding-bottom:8px">I colori</div>${['', 'criticità ordinaria', 'criticità moderata', 'criticità elevata'].map((t, i) => i ? `<div style="display:flex;align-items:center;gap:10px;min-height:34px"><span style="width:16px;height:16px;border-radius:5px;background:${COLORI[i][0]}"></span>${COLORI[i][2]}: ${t}</div>` : '').join('')}</div>${s.tipo === 'nd' ? '' : linkSito}<div class="pie">Dati: Dipartimento della Protezione Civile, CC BY 4.0<br>Segui sempre anche gli avvisi del tuo Comune e della Regione</div>`;
+  },
   citta() {
     return `${indietro}<div><h1>Le mie città</h1><div class="sub">Quella con la stella si apre all'avvio</div></div><div><label for="cerca" class="sub">Aggiungi una città</label><input id="cerca" type="text" autocomplete="off" autocorrect="off" placeholder="Scrivi il nome, es. Messina" style="margin-top:8px"><div id="trovate" aria-live="polite"></div></div><div id="lista" style="display:flex;flex-direction:column;gap:10px">${listaCitta()}</div>`;
   }
@@ -369,7 +514,7 @@ let vista = null, scrollHome = 0, passi = 0;
 function disegna() {
   const [pag0, n0_] = location.hash.replace(/^#\/?/, '').split('/'), q = quadro(citta());
   let pag = PAGINE[pag0] ? pag0 : 'home';
-  if (!q && pag !== 'citta') pag = 'home';
+  if (!q && pag !== 'citta' && pag !== 'allerte') pag = 'home';
   const n = q ? Math.min(Math.max(0, parseInt(n0_) || 0), q.giorni.length - 1) : 0;
   const nuova = pag + '/' + n + '/' + attiva, cambio = nuova !== vista;
   // mentre si scrive il nome di una città si aggiorna solo la lista
@@ -394,10 +539,10 @@ const AZIONI = {
   cambiagiorno(v) { passi--; location.replace('#/' + v); },
   citta(v) { attiva = v; disegna(); aggiorna(citta()); },
   apri(v) { attiva = v; scrollHome = 0; AZIONI.indietro(); aggiorna(citta()); },
-  aggiorna() { aggiornaTutte(true); },
+  aggiorna() { if (!tutte) aggiornaTutte(true); },
   stella(v) { const c = trova(v); elenco = [c, ...elenco.filter(x => x !== c)]; salva('meteo.citta', elenco); disegna(); },
   togli(v) { const c = trova(v); if (elenco.length < 2 || !confirm('Togliere ' + c.nome + ' dalle tue città?')) return; elenco = elenco.filter(x => x !== c); if (attiva === v) attiva = id(elenco[0]); salva('meteo.citta', elenco); vista = 'citta/0/' + attiva; disegna(); },
-  aggiungi(v) { const c = risultati[v]; if (!c) return; if (!trova(id(c))) { elenco = [...elenco, c]; salva('meteo.citta', elenco); } document.getElementById('cerca').value = ''; document.getElementById('trovate').innerHTML = ''; disegna(); aggiorna(c); }
+  aggiungi(v) { const c = risultati[v]; if (!c) return; if (!trova(id(c))) { elenco = [...elenco, c]; salva('meteo.citta', elenco); } document.getElementById('cerca').value = ''; document.getElementById('trovate').innerHTML = ''; disegna(); aggiorna(c); aggiornaAllerte(); }
 };
 app.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) AZIONI[b.dataset.a](b.dataset.v); });
 app.addEventListener('input', e => {
@@ -437,7 +582,7 @@ if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) {
     aggiornando = true;
     mostra(0, 'Aggiorno…', true);
     await aggiornaTutte(true);
-    mostra(0, errori[attiva] ? 'Aggiornamento non riuscito' : 'Aggiornato ✓');
+    mostra(0, errori[attiva] ? 'Aggiornamento non riuscito' : errAll ? 'Meteo aggiornato, allerte no' : 'Aggiornato ✓');
     setTimeout(() => { mostra(-120, '', true); aggiornando = false; }, 1200);
   });
   document.addEventListener('touchcancel', () => { ty = null; if (!aggiornando) mostra(-120, '', true); });
