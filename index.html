@@ -37,7 +37,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #FFC2
 .allerta{display:flex;align-items:center;gap:12px;border-radius:18px;padding:14px}
 .allerta .a1{font-size:17px;font-weight:700}.allerta .a2{font-size:15px;font-weight:500;margin-top:2px}.allerta .a3{font-size:12px;margin-top:4px}
 .grigio{background:rgba(255,255,255,.14);border-radius:18px;padding:14px;display:flex;gap:12px}
-.verde{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 4px;margin:-8px 0}
+.verde{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px;margin:-6px 0}
 .fallito{background:#fff;color:#14253D;border-radius:16px;padding:12px 14px;font-size:15px;font-weight:600}
 .sito{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:24px;background:#fff;color:#14253D;font-size:15px;font-weight:600;padding:0 18px;text-align:center}
 .bollo{border-radius:12px;padding:6px 12px;font-size:13px;font-weight:700;flex:none}
@@ -81,10 +81,10 @@ svg{flex:none}
 'use strict';
 /* ===== CITTÀ INIZIALI: si cambiano dall'app, restano salvate solo sul telefono ===== */
 const INIZIALI = [
-  { nome: 'Palermo', lat: 38.116, lon: 13.361 },
-  { nome: 'Catania', lat: 37.502, lon: 15.087 },
-  { nome: 'Siracusa', lat: 37.075, lon: 15.287 },
-  { nome: 'Roma', lat: 41.892, lon: 12.511 }
+  { nome: 'Palermo', lat: 38.116, lon: 13.361, reg: 'sicil' },
+  { nome: 'Catania', lat: 37.502, lon: 15.087, reg: 'sicil' },
+  { nome: 'Siracusa', lat: 37.075, lon: 15.287, reg: 'sicil' },
+  { nome: 'Roma', lat: 41.892, lon: 12.511, reg: 'lazio' }
 ];
 const MINUTI_VALIDI = 20; // dopo quanti minuti riscaricare i dati
 
@@ -206,7 +206,7 @@ let tutte = false; // vero mentre si aggiorna a mano
 async function aggiornaTutte(forza) {
   if (forza) { tutte = true; disegna(); }
   const meteo = async () => { await aggiorna(citta(), forza); for (const c of elenco) if (id(c) !== attiva) await aggiorna(c, forza); };
-  await Promise.all([meteo(), aggiornaAllerte(forza)]);
+  await Promise.all([meteo(), aggiornaAllerte(forza), aggiornaAvvisi(forza)]);
   if (forza) { tutte = false; disegna(); }
 }
 
@@ -313,6 +313,86 @@ function statoAllerte(c) {
   return { tipo: mx ? 'allerta' : 'nessuna', oggi, domani, boll, vecchio, zone: oggi.zone };
 }
 
+/* ===== AVVISI DELL'AERONAUTICA MILITARE (tramite MeteoAlarm) =====
+   Valgono per regione; l'app mostra solo quelli della regione della città aperta. */
+const MA = 'https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-italy';
+const SITOMA = 'https://meteoalarm.org/it/live/region/IT';
+let avvisi = leggi('meteo.avvisi', null), errAvv = false, avvInCorso = false;
+if (!Array.isArray(avvisi?.lista)) avvisi = null;
+const REGIONI = [[/sicil/, 'sicil'], [/sard/, 'sard'], [/basilic/, 'basilic'], [/calabr/, 'calabr'], [/campan/, 'campan'], [/pugli|apuli/, 'pugli'], [/lazio|latium/, 'lazio'], [/molis/, 'molis'], [/tosc|tusc/, 'tosc'], [/abruz/, 'abruz'], [/liguri/, 'liguri'], [/umbri/, 'umbri'], [/emili/, 'emili'], [/march/, 'march'], [/friul/, 'friul'], [/piem|piedm/, 'piem'], [/lombard/, 'lombard'], [/venet/, 'venet'], [/aost/, 'aost'], [/trent|alto adige|bolzan/, 'trent']];
+const chiaveReg = t => REGIONI.find(x => x[0].test(pulito(t || '')))?.[1] || null;
+const regione = r => r.country_code && r.country_code !== 'IT' ? 'estero' : chiaveReg(r.admin1) || undefined;
+async function trovaRegioni() { // per le città salvate prima di questa versione
+  let cambiato = false;
+  for (const c of elenco) {
+    if (c.reg) continue;
+    const nota = INIZIALI.find(x => id(x) === id(c));
+    let reg = nota?.reg;
+    if (!reg) try {
+      const j = await prendi('https://geocoding-api.open-meteo.com/v1/search?count=20&language=it&name=' + encodeURIComponent(c.nome));
+      const v = (j.results || []).map(x => ({ x, d: Math.hypot(x.latitude - c.lat, x.longitude - c.lon) })).sort((a, b) => a.d - b.d)[0];
+      if (v && v.d < .2) reg = regione(v.x);
+    } catch {}
+    if (reg) { const k = elenco.find(x => id(x) === id(c)); if (k) k.reg = reg; cambiato = true; }
+  }
+  if (cambiato) salva('meteo.citta', elenco);
+}
+const FENOMENI = [[/wind/, 'vento'], [/thunder/, 'temporali'], [/snow|ice/, 'neve o ghiaccio'], [/fog/, 'nebbia'], [/high.?temp/, 'caldo'], [/low.?temp/, 'freddo'], [/coast/, 'mare'], [/fire/, 'incendi'], [/avalanch/, 'valanghe'], [/flood/, 'piene'], [/rain/, 'pioggia']];
+async function testoDi(url) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000);
+  try { const r = await fetch(url, { signal: stop.signal, cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.text(); } finally { clearTimeout(t); }
+}
+async function scaricaAvvisi() {
+  try { return { xml: await testoDi(MA), preso: Date.now() }; } catch (e) {
+    const j = JSON.parse(await testoDi('avvisi.json')), preso = Date.parse(j.preso); // copia preparata da GitHub, se presente
+    if (!(Date.now() - preso < 3 * 36e5)) throw e;
+    return { xml: j.xml, preso, dettagli: j.dettagli };
+  }
+}
+function leggiAvvisi(xml) {
+  const x = new DOMParser().parseFromString(xml, 'text/xml');
+  if (x.documentElement.localName !== 'feed') throw new Error('formato inatteso');
+  return [...x.getElementsByTagNameNS('*', 'entry')].map(e => {
+    const v = n => e.getElementsByTagNameNS('*', n)[0]?.textContent.trim() || '', ev = v('event').toLowerCase();
+    const col = { yellow: 1, orange: 2, red: 3, green: 0 }[ev.split(' ')[0]] ?? { Moderate: 1, Severe: 2, Extreme: 3 }[v('severity')] ?? 1;
+    return { reg: chiaveReg(v('areaDesc')), zona: v('areaDesc'), l: col, f: FENOMENI.find(k => k[0].test(ev))?.[1] || v('event'), da: Date.parse(v('onset') || v('effective')), a: Date.parse(v('expires')), em: Date.parse(v('sent')), stato: v('status'), tipo: v('message_type'),
+      url: [...e.getElementsByTagNameNS('*', 'link')].map(k => k.getAttribute('href')).find(h => /^https:\/\/feeds\.meteoalarm\.org\/api\/.*\/warnings\//.test(h || '')) || '' };
+  }).filter(o => o.l && o.stato !== 'Test' && o.stato !== 'Exercise' && o.tipo !== 'Cancel' && !(o.a <= Date.now()));
+}
+function settoreDi(xml) { // es. "SETTORE NORD", scritto prima dell'avvertenza
+  const x = new DOMParser().parseFromString(xml, 'text/xml'), d = [...x.getElementsByTagNameNS('*', 'info')];
+  const it = d.find(i => /^it/i.test(i.getElementsByTagNameNS('*', 'language')[0]?.textContent || ''));
+  const m = /([A-ZÀ-Ý][A-ZÀ-Ý',.\/ -]{3,})$/.exec((it?.getElementsByTagNameNS('*', 'description')[0]?.textContent || '').split('(')[0].trim());
+  return m ? m[1].trim().toLowerCase().replace(/\band\b/g, 'e').replace(/\bsectors?\b/g, 'settore').replace(/^./, y => y.toUpperCase()) : '';
+}
+async function aggiornaAvvisi(forza) {
+  const pronte = () => elenco.every(c => c.reg);
+  if (avvInCorso || (!forza && avvisi && !errAvv && pronte() && Date.now() - avvisi.letto < MINUTI_VALIDI * 60000)) return;
+  avvInCorso = true;
+  try {
+    await trovaRegioni();
+    const g = await scaricaAvvisi(), lista = leggiAvvisi(g.xml), mie = new Set(elenco.map(c => c.reg)), vecchi = new Map((avvisi?.lista || []).map(o => [o.url, o.sett]));
+    await Promise.all(lista.filter(o => mie.has(o.reg) && o.url).map(async o => {
+      o.sett = vecchi.get(o.url);
+      if (o.sett === undefined) try { o.sett = settoreDi(g.dettagli?.[o.url] || await testoDi(o.url)); } catch {}
+    }));
+    avvisi = { lista, preso: g.preso, letto: Date.now() };
+    errAvv = false;
+    salva('meteo.avvisi', avvisi);
+  } catch { errAvv = true; }
+  avvInCorso = false;
+  disegna();
+}
+function statoAvvisi(c) {
+  if (c.reg === 'estero') return { tipo: 'fuori' };
+  if (!avvisi) return { tipo: errAvv ? 'nd' : 'attesa' };
+  if (!c.reg) return { tipo: avvInCorso ? 'attesa' : 'nd' };
+  const mie = avvisi.lista.filter(o => o.reg === c.reg && !(o.a <= Date.now())).sort((a, b) => b.l - a.l || a.da - b.da);
+  const vecchio = Date.now() - avvisi.preso > 36e5 && errAvv;
+  if (mie.length) return { tipo: 'avviso', mie, vecchio };
+  return { tipo: vecchio || avvisi.lista.some(o => !o.reg) ? 'nd' : 'nessuno' };
+}
+
 /* ===== SOLE E LUNA (calcolati sul telefono) ===== */
 const RAD = Math.PI / 180, sin = g => Math.sin(g * RAD), cos = g => Math.cos(g * RAD);
 const giulia = ms => ms / 864e5 - 10957.5;
@@ -400,15 +480,47 @@ const quali = g => { const n = [['T', 'temporali'], ['G', 'rischio idrogeologico
 const linkSito = `<a class="sito" href="${SITO}" target="_blank" rel="noopener">Apri il sito della Protezione Civile</a>`;
 const nonDisp = `<div class="grigio">${svg('M12 8v5M12 16h.01M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0', '#fff', 26)}<div style="flex:1"><b>Allerte non disponibili</b><div class="pic" style="margin:3px 0 12px">Non riesco a leggere il bollettino: non significa che non ci siano allerte.</div>${linkSito}</div></div>`;
 const fascia = (g, quando, s) => { const [f, t, n] = COLORI[massimo(g)]; return `<a class="allerta" href="#/allerte" style="background:${f};color:${t}">${svg('M12 4L2.5 20h19zM12 10v4M12 17h.01', t, 28)}<div style="flex:1"><div class="a1">Allerta ${n.toUpperCase()} · ${quando}</div><div class="a2">${quali(g)}</div><div class="a3">Protezione Civile · ${s.boll}${s.vecchio ? '<br>Non riesco a controllare se è cambiata' : ''}</div></div>${svg('M9 6l6 6-6 6', t, 18)}</a>`; };
+const FEM = ['', 'giallo', 'arancione', 'rosso'];
+const VENTO = 'M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8a2.500 2.500 0 1 1-2.500 2.500';
+const SEGNI = { vento: VENTO, pioggia: ICONE.pioggia[1], temporali: ICONE.temporale[1], 'neve o ghiaccio': ICONE.neve[1], nebbia: ICONE.nebbia[1], caldo: ICONE.sole[1], mare: 'M2 8c2 0 2 2 4 2s2-2 4-2 2 2 4 2 2-2 4-2 2 2 4 2M2 15c2 0 2 2 4 2s2-2 4-2 2 2 4 2 2-2 4-2 2 2 4 2' };
+const segno = (f, col, dim) => svg(SEGNI[f] || 'M12 8v5M12 16h.01M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0', col, dim);
+const momento = ms => { const g = x => new Date(x).toLocaleDateString('sv-SE'), h = new Date(ms).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); return (g(ms) === g(Date.now()) ? 'oggi' : g(ms) === g(Date.now() + 864e5) ? 'domani' : new Date(ms).toLocaleDateString('it-IT', { weekday: 'long' })) + ' alle ' + h; };
+const durataAvv = o => o.da > Date.now() ? 'Da ' + momento(o.da) + ' a ' + momento(o.a) : 'Fino alle ' + momento(o.a).replace(/^(.*) alle (.*)$/, '$2 di $1');
+const dove = o => esc(o.zona) + (o.sett ? ', ' + esc(o.sett.toLowerCase()) : '');
+function inCitta(c, o) { // previsione della città nelle ore dell'avviso
+  const d = dati[id(c)];
+  if (!d) return '';
+  const ms = h => Date.parse(h.t + 'Z') - d.off * 1000, ore = d.ore.filter(h => ms(h) + 36e5 > Math.max(o.da, Date.now()) && ms(h) < o.a);
+  if (!ore.length) return '';
+  const top = (k, s = 1) => ore.filter(h => !no(h[k])).reduce((a, h) => !a || h[k] * s > a[k] * s ? h : a, null), q = h => momento(ms(h));
+  let t = '';
+  if (o.f === 'vento') { const h = top('g'); if (h) t = `raffiche fino a ${n0(h.g)} km/h, ${q(h)}`; }
+  else if (o.f === 'pioggia' || o.f === 'temporali') { const m = ore.reduce((a, h) => a + (h.mm || 0), 0), h = top('mm'); t = m >= .1 ? `${n1(m)} mm di pioggia, più forte ${q(h)}` : 'pioggia non prevista'; }
+  else if (o.f === 'caldo') { const h = top('T'); if (h) t = `massima ${g0(h.T)}, ${q(h)}`; }
+  else if (o.f === 'freddo' || o.f === 'neve o ghiaccio') { const h = top('T', -1); if (h) t = `minima ${g0(h.T)}, ${q(h)}`; }
+  else if (o.f === 'mare') { const h = top('o'); if (h) t = `onde fino a ${n1(h.o)} m, ${q(h)}`; }
+  return t && `Previsione a ${esc(c.nome)}: ${t}`;
+}
+const fasciaAvv = (c, o, vecchio) => { const [f, t] = COLORI[o.l], p = inCitta(c, o); return `<a class="allerta" href="#/allerte" style="background:${f};color:${t}">${segno(o.f, t, 28)}<div style="flex:1"><div class="a1">Avviso ${FEM[o.l].toUpperCase()} · ${esc(o.f)}</div><div class="a2">${dove(o)}<br>${durataAvv(o)}</div>${p ? `<div class="a2" style="font-weight:700">${p}</div>` : ''}<div class="a3">Aeronautica Militare, tramite MeteoAlarm${vecchio ? '<br>Non riesco a controllare se è cambiato' : ''}</div></div>${svg('M9 6l6 6-6 6', t, 18)}</a>`; };
+const rigaNeutra = t => `<a class="verde sub" href="#/allerte">${svg('M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M8 12h8', '#DCE7F3', 20)}<span style="flex:1">${t}</span>${freccia}</a>`;
+const avvNonDisp = `<div class="grigio">${svg('M12 8v5M12 16h.01M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0', '#fff', 26)}<div style="flex:1"><b>Avvisi dell’Aeronautica non disponibili</b><div class="pic" style="margin-top:3px">Non significa che non ci siano avvisi. <a href="${SITOMA}" target="_blank" rel="noopener" style="text-decoration:underline">Controlla su MeteoAlarm</a></div></div></div>`;
 function riquadroAllerte(c) {
-  const s = statoAllerte(c);
-  if (s.tipo === 'nd') return nonDisp;
-  if (s.tipo === 'attesa') return '<div class="verde sub">Controllo le allerte…</div>';
-  if (s.tipo === 'fuori') return '<div class="verde sub">Allerte ufficiali solo per l’Italia</div>';
-  if (s.tipo === 'nessuna') return `<a class="verde sub" href="#/allerte">${svg('M5 12.500l4.500 4.500L19 7.500', '#7FE0A5', 20, 2.5)}<span style="flex:1">${s.domani ? 'Nessuna allerta per oggi e domani' : 'Nessuna allerta per oggi<br><span class="pic">Domani: bollettino atteso nel pomeriggio</span>'}</span>${freccia}</a>`;
-  const a = massimo(s.oggi), b = s.domani ? massimo(s.domani) : 0;
-  if (a && b && a === b && quali(s.oggi) === quali(s.domani)) return fascia(s.oggi, 'oggi e domani', s);
-  return (a ? fascia(s.oggi, 'oggi', s) : '') + (b ? fascia(s.domani, 'domani', s) : '');
+  const s = statoAllerte(c), v = statoAvvisi(c);
+  if (s.tipo === 'fuori' && v.tipo !== 'avviso') return '<div class="verde sub">Allerte ufficiali solo per l’Italia</div>';
+  let h = '';
+  if (s.tipo === 'nd') h += nonDisp;
+  if (s.tipo === 'allerta') {
+    const a = massimo(s.oggi), b = s.domani ? massimo(s.domani) : 0;
+    h += a && b && a === b && quali(s.oggi) === quali(s.domani) ? fascia(s.oggi, 'oggi e domani', s) : (a ? fascia(s.oggi, 'oggi', s) : '') + (b ? fascia(s.domani, 'domani', s) : '');
+  }
+  if (v.tipo === 'avviso') { h += v.mie.slice(0, 3).map(o => fasciaAvv(c, o, v.vecchio)).join(''); if (v.mie.length > 3) h += rigaNeutra('Altri avvisi: ' + (v.mie.length - 3)); }
+  if (v.tipo === 'nd') h += avvNonDisp;
+  const dom = s.domani ? '' : '<br><span class="pic">' + (new Date().getHours() < 16 ? 'Per domani il bollettino esce nel pomeriggio' : 'Bollettino per domani non ancora disponibile') + '</span>';
+  if (s.tipo === 'attesa' || v.tipo === 'attesa') h += '<div class="verde sub">Controllo allerte e avvisi…</div>';
+  else if (s.tipo === 'nessuna' && v.tipo === 'nessuno') h += `<a class="verde sub" href="#/allerte">${svg('M5 12.500l4.500 4.500L19 7.500', '#7FE0A5', 20, 2.5)}<span style="flex:1">Nessuna allerta o avviso<br><span class="pic">Protezione Civile e Aeronautica Militare</span>${dom}</span>${freccia}</a>`;
+  else if (s.tipo === 'nessuna') h += rigaNeutra('Nessuna allerta della Protezione Civile' + dom);
+  else if (s.tipo === 'nd' && v.tipo === 'nessuno') h += rigaNeutra('Nessun avviso dell’Aeronautica Militare');
+  return h;
 }
 const orario = ms => { const g = x => new Date(x).toLocaleDateString('sv-SE'), h = new Date(ms).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); return (g(ms) === g(Date.now()) ? '' : g(ms) === g(Date.now() - 864e5) ? 'ieri, ' : new Date(ms).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' }) + ', ') + h; };
 const indietro = `<button class="indietro" data-a="indietro">${svg('M15 6l-6 6 6 6', '#fff', 20)}Indietro</button>`;
@@ -440,7 +552,7 @@ const PAGINE = {
       <div class="scorri" id="ore" style="gap:6px;padding-right:16px">${prox.map((h, i) => `<div class="ora"><div class="pic">${i ? h.t.slice(11, 13) : 'Ora'}</div>${icona(h.c, q.notte(h.t), 24)}<div style="font-weight:600">${g0(h.T)}</div><div style="font-size:12px;color:#9CCBFF;height:15px">${h.mm >= .1 ? n1(h.mm) + ' mm' : ''}</div></div>`).join('')}</div></div>
       <div class="box"><div class="tit" style="padding-bottom:10px">Prossimi ${q.giorni.length} giorni · tocca un giorno</div>${q.giorni.map((x, i) => `<a class="giorno" href="#/giorno/${i}"><div style="font-weight:500">${i ? dataL(x.g, 1) : 'Oggi'}</div>${icona(x.cod, false, 22)}<div class="sub dx">${g0(x.min)}</div><div class="barra"><i style="left:${(x.min - lo) / amp * 100}%;right:${(hi - x.max) / amp * 100}%"></i></div><div class="dx" style="font-weight:600">${g0(x.max)}</div>${freccia}</a>`).join('')}</div>
       <div class="griglia">${carta('Vento', 'vento', n0(o.v, ' km/h'), 'Da ' + dir(o.d, 1))}${carta('Pioggia', 'pioggia', n0(pr, '%'), mm >= .1 ? n1(mm) + ' mm entro mezzanotte' : 'Non prevista oggi')}${carta('Umidità', 'umidita', n0(o.U, '%'), aria(o.U))}${carta('Alba / Tramonto', 'sole', hm(s.alba, q.d.off), 'Tramonto ' + hm(s.tram, q.d.off))}${q.d.mare && !no(o.o) ? carta('Mare', 'mare', 'Onde ' + n1(o.o) + ' m', mare(o.o) + (no(o.oa) ? '' : ' · acqua ' + g0(o.oa)), 1) : ''}</div>
-      <div class="pie">Meteo: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> · ItaliaMeteo-ARPAE · ECMWF<br>Allerte: Dipartimento della Protezione Civile</div>`;
+      <div class="pie">Meteo: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> · ItaliaMeteo-ARPAE · ECMWF<br>Allerte: Dipartimento della Protezione Civile<br>Avvisi: Aeronautica Militare, <a href="${SITOMA}" target="_blank" rel="noopener">MeteoAlarm</a></div>`;
   },
   giorno(q, n) {
     const g = q.giorni[n], um = g.ore.map(o => o.U).filter(x => !no(x)), c3 = (t, v) => `<div class="box" style="padding:12px;border-radius:16px"><div class="pic">${t}</div><div style="font-size:18px;font-weight:600;margin-top:4px">${v}</div></div>`;
@@ -486,7 +598,12 @@ const PAGINE = {
       tabella('48px 56px 56px minmax(0,1fr)', ['Ora', 'Onde', 'Da', 'Stato'], v.map(h => ({ ora: h === q.ora, h: `${oraT(h)}<div style="font-weight:600">${n1(h.o)} m</div><div style="display:flex;align-items:center;gap:4px">${ventola(h.od)}${dir(h.od)}</div><div class="dx pic">${mare(h.o)}</div>` }))) + '<div class="pie">Valori indicativi, non per la navigazione<br>Dati: Open-Meteo.com</div>';
   },
   allerte() {
-    const c = citta(), s = statoAllerte(c), capo = `${indietro}<div><h1>Allerte ufficiali</h1><div class="sub">${esc(c.nome)}${s.boll ? ' · ' + s.boll : ''}</div>${s.zone ? `<div class="pic" style="margin-top:4px">Zona: ${s.zone.map(esc).join(' / ')}</div>` : ''}</div>`;
+    const c = citta(), s = statoAllerte(c), av = statoAvvisi(c);
+    const voce = (t, x) => `<div class="voce"><span class="sub">${t}</span><b style="text-align:right">${x}</b></div>`;
+    const am = av.tipo === 'nd' ? avvNonDisp : av.tipo === 'attesa' ? '<div class="box">Controllo gli avvisi…</div>' : av.tipo === 'fuori' ? '' : (av.vecchio ? '<div class="fallito">Non riesco a controllare se gli avvisi sono cambiati.</div>' : '') + (av.tipo === 'nessuno' ? '<div class="box">Nessun avviso per questa regione.</div>' :
+      av.mie.map(o => { const p = inCitta(c, o); return `<div class="box"><div class="voce" style="min-height:58px;border:0"><div style="display:flex;gap:12px;align-items:center">${segno(o.f, COLORI[o.l][0] === '#C62828' ? '#FF8A80' : COLORI[o.l][0], 26)}<div><div style="font-weight:600">${esc(o.f[0].toUpperCase() + o.f.slice(1))}</div><div class="pic">${dove(o)}</div></div></div><span class="bollo" style="background:${COLORI[o.l][0]};color:${COLORI[o.l][1]}">${FEM[o.l][0].toUpperCase() + FEM[o.l].slice(1)}</span></div>${voce('Inizio', momento(o.da))}${voce('Fine', momento(o.a))}${o.em ? voce('Emesso', orario(o.em)) : ''}${p ? `<div style="margin-top:10px">${p}</div>` : ''}</div>`; }).join(''));
+    const secAm = am && `<div class="tit" style="margin-top:6px">Aeronautica Militare</div>${am}<div class="pic">Dicono quanto è forte il fenomeno. Non valutano gli effetti sul territorio e non sostituiscono le allerte della Protezione Civile. Fonte: EUMETNET – <a href="${SITOMA}" target="_blank" rel="noopener" style="text-decoration:underline">MeteoAlarm</a>, dove trovi sempre la situazione più aggiornata: qui può esserci un ritardo.</div>`;
+    const capo = `${indietro}<div><h1>Allerte e avvisi</h1><div class="sub">${esc(c.nome)}</div></div>${secAm}<div style="margin-top:6px"><div class="tit">Protezione Civile</div>${s.boll ? `<div class="pic" style="margin-top:4px">${s.boll[0].toUpperCase() + s.boll.slice(1)}</div>` : ''}${s.zone ? `<div class="pic">Zona: ${s.zone.map(esc).join(' / ')}</div>` : ''}</div>`;
     const riga = (n, t, l) => `<div class="voce" style="min-height:58px"><div><div style="font-weight:600">${n}</div><div class="pic">${t}</div></div><span class="bollo" style="background:${COLORI[l][0]};color:${COLORI[l][1]}">${COLORI[l][2]}</span></div>`;
     const giorno = (t, n, g) => `<div class="box"><div class="tit" style="padding-bottom:4px">${t} · ${dataL(giornoRoma(n)).replace(/ \S+$/, '')}</div>${g ? riga('Temporali', 'Rovesci forti, fulmini, allagamenti', g.T) + riga('Idrogeologico', 'Frane e allagamenti da pioggia', g.G) + riga('Idraulico', 'Piene dei corsi d’acqua', g.I) : '<div style="padding:8px 0">Bollettino non ancora pubblicato. Di solito esce entro le 16.</div>'}</div>`;
     let corpo = s.tipo === 'nd' ? nonDisp : s.tipo === 'attesa' ? '<div class="box">Controllo le allerte…</div>' : s.tipo === 'fuori' ? '<div class="box">Il bollettino della Protezione Civile copre solo l’Italia.</div>' :
@@ -498,7 +615,7 @@ const PAGINE = {
       const t = b('Oggi', o) + b('Domani', dm);
       if (t) corpo += `<div class="box"><div class="tit">Vento e mare in tutta Italia</div>${t}<div class="pic" style="margin-top:12px">Testo del bollettino di vigilanza della Protezione Civile. Non ha un colore di allerta.</div></div>`;
     }
-    return capo + corpo + `<div class="box"><div class="tit" style="padding-bottom:8px">I colori</div>${['', 'criticità ordinaria', 'criticità moderata', 'criticità elevata'].map((t, i) => i ? `<div style="display:flex;align-items:center;gap:10px;min-height:34px"><span style="width:16px;height:16px;border-radius:5px;background:${COLORI[i][0]}"></span>${COLORI[i][2]}: ${t}</div>` : '').join('')}</div>${s.tipo === 'nd' ? '' : linkSito}<div class="pie">Dati: Dipartimento della Protezione Civile, CC BY 4.0<br>Segui sempre anche gli avvisi del tuo Comune e della Regione</div>`;
+    return capo + corpo + `<div class="box"><div class="tit" style="padding-bottom:8px">I colori della Protezione Civile</div>${['', 'criticità ordinaria', 'criticità moderata', 'criticità elevata'].map((t, i) => i ? `<div style="display:flex;align-items:center;gap:10px;min-height:34px"><span style="width:16px;height:16px;border-radius:5px;background:${COLORI[i][0]}"></span>${COLORI[i][2]}: ${t}</div>` : '').join('')}</div>${s.tipo === 'nd' ? '' : linkSito}<div class="pie">Dati: Dipartimento della Protezione Civile, CC BY 4.0<br>Segui sempre anche gli avvisi del tuo Comune e della Regione</div>`;
   },
   citta() {
     return `${indietro}<div><h1>Le mie città</h1><div class="sub">Quella con la stella si apre all'avvio</div></div><div><label for="cerca" class="sub">Aggiungi una città</label><input id="cerca" type="text" autocomplete="off" autocorrect="off" placeholder="Scrivi il nome, es. Messina" style="margin-top:8px"><div id="trovate" aria-live="polite"></div></div><div id="lista" style="display:flex;flex-direction:column;gap:10px">${listaCitta()}</div>`;
@@ -542,7 +659,7 @@ const AZIONI = {
   aggiorna() { if (!tutte) aggiornaTutte(true); },
   stella(v) { const c = trova(v); elenco = [c, ...elenco.filter(x => x !== c)]; salva('meteo.citta', elenco); disegna(); },
   togli(v) { const c = trova(v); if (elenco.length < 2 || !confirm('Togliere ' + c.nome + ' dalle tue città?')) return; elenco = elenco.filter(x => x !== c); if (attiva === v) attiva = id(elenco[0]); salva('meteo.citta', elenco); vista = 'citta/0/' + attiva; disegna(); },
-  aggiungi(v) { const c = risultati[v]; if (!c) return; if (!trova(id(c))) { elenco = [...elenco, c]; salva('meteo.citta', elenco); } document.getElementById('cerca').value = ''; document.getElementById('trovate').innerHTML = ''; disegna(); aggiorna(c); aggiornaAllerte(); }
+  aggiungi(v) { const c = risultati[v]; if (!c) return; if (!trova(id(c))) { elenco = [...elenco, c]; salva('meteo.citta', elenco); } document.getElementById('cerca').value = ''; document.getElementById('trovate').innerHTML = ''; disegna(); aggiorna(c); aggiornaAllerte(); aggiornaAvvisi(); }
 };
 app.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) AZIONI[b.dataset.a](b.dataset.v); });
 app.addEventListener('input', e => {
@@ -555,7 +672,7 @@ app.addEventListener('input', e => {
     try {
       const j = await prendi('https://geocoding-api.open-meteo.com/v1/search?count=6&language=it&name=' + encodeURIComponent(t));
       if (mio !== giro) return;
-      risultati = (j.results || []).map(r => ({ nome: r.name, lat: +r.latitude.toFixed(3), lon: +r.longitude.toFixed(3) }));
+      risultati = (j.results || []).map(r => ({ nome: r.name, reg: regione(r), lat: +r.latitude.toFixed(3), lon: +r.longitude.toFixed(3) }));
       h = (j.results || []).map((r, i) => `<button class="trovata" data-a="aggiungi" data-v="${i}"><span>${esc(r.name)}<br><span class="pic">${esc([r.admin2, r.admin1, r.country].filter(Boolean).join(', '))}</span></span><b>${trova(id(risultati[i])) ? 'Già presente' : '+ Aggiungi'}</b></button>`).join('') || '<p class="pic">Nessuna città trovata.</p>';
     } catch { if (mio !== giro) return; h = '<p class="pic">Ricerca non riuscita: controlla la connessione.</p>'; }
     dove.innerHTML = h;
@@ -582,7 +699,7 @@ if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) {
     aggiornando = true;
     mostra(0, 'Aggiorno…', true);
     await aggiornaTutte(true);
-    mostra(0, errori[attiva] ? 'Aggiornamento non riuscito' : errAll ? 'Meteo aggiornato, allerte no' : 'Aggiornato ✓');
+    mostra(0, errori[attiva] ? 'Aggiornamento non riuscito' : errAll || errAvv ? 'Meteo aggiornato, allerte no' : 'Aggiornato ✓');
     setTimeout(() => { mostra(-120, '', true); aggiornando = false; }, 1200);
   });
   document.addEventListener('touchcancel', () => { ty = null; if (!aggiornando) mostra(-120, '', true); });
