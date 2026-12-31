@@ -315,7 +315,7 @@ function statoAllerte(c) {
 
 /* ===== AVVISI DELL'AERONAUTICA MILITARE (tramite MeteoAlarm) =====
    Valgono per regione; l'app mostra solo quelli della regione della città aperta. */
-const MA = 'https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-italy';
+const MA = 'https://raw.githubusercontent.com/Sebastiano1794/meteo/dati/avvisi.json'; // copia preparata da avvisi.py: MeteoAlarm non si lascia leggere dalle pagine web
 const SITOMA = 'https://meteoalarm.org/it/live/region/IT';
 let avvisi = leggi('meteo.avvisi', null), errAvv = false, avvInCorso = false;
 if (!Array.isArray(avvisi?.lista)) avvisi = null;
@@ -343,11 +343,9 @@ async function testoDi(url) {
   try { const r = await fetch(url, { signal: stop.signal, cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.text(); } finally { clearTimeout(t); }
 }
 async function scaricaAvvisi() {
-  try { return { xml: await testoDi(MA), preso: Date.now() }; } catch (e) {
-    const j = JSON.parse(await testoDi('avvisi.json')), preso = Date.parse(j.preso); // copia preparata da GitHub, se presente
-    if (!(Date.now() - preso < 3 * 36e5)) throw e;
-    return { xml: j.xml, preso, dettagli: j.dettagli };
-  }
+  const j = JSON.parse(await testoDi(MA)), preso = Date.parse(j.preso);
+  if (!(Date.now() - preso < 3 * 36e5)) throw new Error('copia troppo vecchia');
+  return { xml: j.xml, preso, descrizioni: j.descrizioni || {} };
 }
 function leggiAvvisi(xml) {
   const x = new DOMParser().parseFromString(xml, 'text/xml');
@@ -359,10 +357,8 @@ function leggiAvvisi(xml) {
       url: [...e.getElementsByTagNameNS('*', 'link')].map(k => k.getAttribute('href')).find(h => /^https:\/\/feeds\.meteoalarm\.org\/api\/.*\/warnings\//.test(h || '')) || '' };
   }).filter(o => o.l && o.stato !== 'Test' && o.stato !== 'Exercise' && o.tipo !== 'Cancel' && !(o.a <= Date.now()));
 }
-function settoreDi(xml) { // es. "SETTORE NORD", scritto prima dell'avvertenza
-  const x = new DOMParser().parseFromString(xml, 'text/xml'), d = [...x.getElementsByTagNameNS('*', 'info')];
-  const it = d.find(i => /^it/i.test(i.getElementsByTagNameNS('*', 'language')[0]?.textContent || ''));
-  const m = /([A-ZÀ-Ý][A-ZÀ-Ý',.\/ -]{3,})$/.exec((it?.getElementsByTagNameNS('*', 'description')[0]?.textContent || '').split('(')[0].trim());
+function settoreDi(testo) { // es. "SETTORE NORD", scritto prima dell'avvertenza
+  const m = /([A-ZÀ-Ý][A-ZÀ-Ý',.\/ -]{3,})$/.exec((testo || '').split('(')[0].trim());
   return m ? m[1].trim().toLowerCase().replace(/\band\b/g, 'e').replace(/\bsectors?\b/g, 'settore').replace(/^./, y => y.toUpperCase()) : '';
 }
 async function aggiornaAvvisi(forza) {
@@ -371,11 +367,8 @@ async function aggiornaAvvisi(forza) {
   avvInCorso = true;
   try {
     await trovaRegioni();
-    const g = await scaricaAvvisi(), lista = leggiAvvisi(g.xml), mie = new Set(elenco.map(c => c.reg)), vecchi = new Map((avvisi?.lista || []).map(o => [o.url, o.sett]));
-    await Promise.all(lista.filter(o => mie.has(o.reg) && o.url).map(async o => {
-      o.sett = vecchi.get(o.url);
-      if (o.sett === undefined) try { o.sett = settoreDi(g.dettagli?.[o.url] || await testoDi(o.url)); } catch {}
-    }));
+    const g = await scaricaAvvisi(), lista = leggiAvvisi(g.xml);
+    lista.forEach(o => { o.sett = settoreDi(g.descrizioni[o.url]); });
     avvisi = { lista, preso: g.preso, letto: Date.now() };
     errAvv = false;
     salva('meteo.avvisi', avvisi);
@@ -602,7 +595,7 @@ const PAGINE = {
     const voce = (t, x) => `<div class="voce"><span class="sub">${t}</span><b style="text-align:right">${x}</b></div>`;
     const am = av.tipo === 'nd' ? avvNonDisp : av.tipo === 'attesa' ? '<div class="box">Controllo gli avvisi…</div>' : av.tipo === 'fuori' ? '' : (av.vecchio ? '<div class="fallito">Non riesco a controllare se gli avvisi sono cambiati.</div>' : '') + (av.tipo === 'nessuno' ? '<div class="box">Nessun avviso per questa regione.</div>' :
       av.mie.map(o => { const p = inCitta(c, o); return `<div class="box"><div class="voce" style="min-height:58px;border:0"><div style="display:flex;gap:12px;align-items:center">${segno(o.f, COLORI[o.l][0] === '#C62828' ? '#FF8A80' : COLORI[o.l][0], 26)}<div><div style="font-weight:600">${esc(o.f[0].toUpperCase() + o.f.slice(1))}</div><div class="pic">${dove(o)}</div></div></div><span class="bollo" style="background:${COLORI[o.l][0]};color:${COLORI[o.l][1]}">${FEM[o.l][0].toUpperCase() + FEM[o.l].slice(1)}</span></div>${voce('Inizio', momento(o.da))}${voce('Fine', momento(o.a))}${o.em ? voce('Emesso', orario(o.em)) : ''}${p ? `<div style="margin-top:10px">${p}</div>` : ''}</div>`; }).join(''));
-    const secAm = am && `<div class="tit" style="margin-top:6px">Aeronautica Militare</div>${am}<div class="pic">Dicono quanto è forte il fenomeno. Non valutano gli effetti sul territorio e non sostituiscono le allerte della Protezione Civile. Fonte: EUMETNET – <a href="${SITOMA}" target="_blank" rel="noopener" style="text-decoration:underline">MeteoAlarm</a>, dove trovi sempre la situazione più aggiornata: qui può esserci un ritardo.</div>`;
+    const secAm = am && `<div class="tit" style="margin-top:6px">Aeronautica Militare</div>${am}<div class="pic">Dicono quanto è forte il fenomeno. Non valutano gli effetti sul territorio e non sostituiscono le allerte della Protezione Civile. Fonte: EUMETNET – <a href="${SITOMA}" target="_blank" rel="noopener" style="text-decoration:underline">MeteoAlarm</a>, dove trovi sempre la situazione più aggiornata: qui può esserci un ritardo.${avvisi ? ' Ultimo controllo: ' + orario(avvisi.preso) + '.' : ''}</div>`;
     const capo = `${indietro}<div><h1>Allerte e avvisi</h1><div class="sub">${esc(c.nome)}</div></div>${secAm}<div style="margin-top:6px"><div class="tit">Protezione Civile</div>${s.boll ? `<div class="pic" style="margin-top:4px">${s.boll[0].toUpperCase() + s.boll.slice(1)}</div>` : ''}${s.zone ? `<div class="pic">Zona: ${s.zone.map(esc).join(' / ')}</div>` : ''}</div>`;
     const riga = (n, t, l) => `<div class="voce" style="min-height:58px"><div><div style="font-weight:600">${n}</div><div class="pic">${t}</div></div><span class="bollo" style="background:${COLORI[l][0]};color:${COLORI[l][1]}">${COLORI[l][2]}</span></div>`;
     const giorno = (t, n, g) => `<div class="box"><div class="tit" style="padding-bottom:4px">${t} · ${dataL(giornoRoma(n)).replace(/ \S+$/, '')}</div>${g ? riga('Temporali', 'Rovesci forti, fulmini, allagamenti', g.T) + riga('Idrogeologico', 'Frane e allagamenti da pioggia', g.G) + riga('Idraulico', 'Piene dei corsi d’acqua', g.I) : '<div style="padding:8px 0">Bollettino non ancora pubblicato. Di solito esce entro le 16.</div>'}</div>`;
