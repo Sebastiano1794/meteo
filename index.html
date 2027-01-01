@@ -8,32 +8,34 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Meteo">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#1E3A5F">
+<meta name="theme-color" content="#0c5269">
 <link rel="apple-touch-icon" href="icona.png">
 <link rel="icon" href="icona.png">
 <title>Meteo</title>
+<link rel="preload" href="figtree.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{font-family:Figtree;src:url(figtree.woff2) format('woff2');font-weight:300 900;font-display:swap}
+:root{--bg:#0c5269;--card:#125b72;--line:#4488a0;--sub:#d2eaf1;--ink:#06293a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{background:#1E3A5F;-webkit-text-size-adjust:100%}
-body{margin:0;color:#fff;font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+html{background:var(--bg);-webkit-text-size-adjust:100%}
+body{margin:0;color:#fff;font-family:Figtree,-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
 #app{max-width:480px;min-height:100vh;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 28px);display:flex;flex-direction:column;gap:16px}
-h1{margin:0;font-size:26px;font-weight:600}
+h1{margin:0;font-size:28px;line-height:1.15;font-weight:800}
 button,input{font-family:inherit}
 button{border:0;color:#fff;cursor:pointer}
 a{color:#fff;text-decoration:none}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #FFC266;outline-offset:2px}
-.sub{color:#DCE7F3;font-size:15px}
-.pic{color:#DCE7F3;font-size:13px}
-.box{background:rgba(255,255,255,.10);border-radius:20px;padding:16px}
-.tit{font-size:13px;font-weight:600;color:#DCE7F3;text-transform:uppercase;letter-spacing:.5px}
+.sub{color:var(--sub);font-size:15px}
+.pic{color:var(--sub);font-size:13px}
+.box{background:var(--card);border-radius:20px;padding:16px}
+.tit{font-size:16px;font-weight:700}
 .riga{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .scorri{display:flex;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .scorri::-webkit-scrollbar{display:none}
 .chips{gap:8px;margin:0 -18px;padding:0 18px;flex:none}
-.chip{flex:none;height:44px;padding:0 16px;border-radius:22px;font-size:15px;font-weight:600;background:rgba(255,255,255,.12)}
-.chip.on{background:#fff;color:#14253D}
-.tondo{width:44px;height:44px;border-radius:22px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;flex:none}
-.previsione{display:flex;align-items:center;gap:12px;background:rgba(156,203,255,.18);border-radius:16px;padding:12px 14px;font-size:15px}
+.chip{flex:none;height:44px;padding:0 16px;border-radius:22px;font-size:15px;font-weight:600;background:var(--card)}
+.chip.on{background:#fff;color:#0c2d38;font-weight:700}
+.tondo{width:44px;height:44px;border-radius:22px;background:var(--card);display:flex;align-items:center;justify-content:center;flex:none}
 .allerta{display:flex;align-items:center;gap:12px;border-radius:18px;padding:14px}
 .allerta .a1{font-size:17px;font-weight:700}.allerta .a2{font-size:15px;font-weight:500;margin-top:2px}.allerta .a3{font-size:12px;margin-top:4px}
 .grigio{background:rgba(255,255,255,.14);border-radius:18px;padding:14px;display:flex;gap:12px}
@@ -43,23 +45,46 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #FFC2
 .bollo{border-radius:12px;padding:6px 12px;font-size:13px;font-weight:700;flex:none}
 .gira{background:#fff}.gira svg{animation:gira 1s linear infinite}
 @keyframes gira{to{transform:rotate(360deg)}}
-.adesso{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0 4px;text-align:center}
-.gradi{font-size:96px;font-weight:300;line-height:1;letter-spacing:-4px}
-.ora{flex:0 0 52px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:8px}
-.giorno{display:grid;grid-template-columns:48px 26px 34px minmax(0,1fr) 34px 16px;align-items:center;gap:8px;height:46px;border-top:1px solid rgba(255,255,255,.10)}
+#app.home{padding-top:0;gap:22px}
+.hero{position:relative;margin:0 -18px;padding:calc(env(safe-area-inset-top) + 20px) 18px 0;color:var(--ink)}
+.hero::after{content:"";display:block;padding-top:calc((100% + 36px) * 446 / 390 - 20px)}
+.hero>.testo{position:absolute;left:18px;right:18px}
+#app.home>div,#app.home>a{position:relative}
+.scena{position:absolute;left:0;top:0;width:100%;padding-top:env(safe-area-inset-top)}
+.hero,.scena{overflow:hidden}
+.scena svg{display:block;width:100%;height:auto}
+.velo{position:absolute;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) * 1.25);background:linear-gradient(rgba(4,26,42,.5),rgba(4,26,42,.28) 70%,rgba(4,26,42,0))}
+.hero .tondo{background:var(--tasto);color:#fff}
+.hero .tondo.gira{background:#fff}
+.gradi{font-size:clamp(88px,26.600vw,124px);font-weight:800;line-height:.95;letter-spacing:-.04em;margin:12px 0 2px -3px}
+.frase{font-size:25px;line-height:1.2;font-weight:700;text-wrap:balance}
+#ore{margin:0 -18px;padding:0 18px}
+.giorno{display:grid;grid-template-columns:62px minmax(0,1fr) auto 16px;align-items:center;gap:8px;min-height:50px;border-bottom:1px solid var(--line);font-size:16px}
 .barra{height:6px;border-radius:3px;background:rgba(255,255,255,.15);position:relative;overflow:hidden}
 .barra i{position:absolute;top:0;bottom:0;border-radius:4px;background:#FFB547}
+.grande{display:flex;justify-content:space-between;align-items:center;gap:12px;border-radius:20px;padding:16px 18px;color:#0c2d38;font-size:15px;font-weight:600}
+.grande b{display:block;font-size:30px;line-height:1.15;font-weight:800}
+.sei{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.mini{display:block;border-radius:20px;padding:14px;background:var(--card);font-size:13px;color:var(--sub)}
+.mini span{display:block;font-size:14px}.mini b{display:block;font-size:24px;line-height:1.25;font-weight:800;color:#fff;white-space:nowrap}
+.mini small{font-size:13px;font-weight:600}
+.mini.oro{background:#ffc36b;color:#0c2d38}.mini.oro b{color:#0c2d38}
+.nav{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:8px;margin:-8px -18px;padding:20px 18px calc(env(safe-area-inset-bottom) + 10px);background:linear-gradient(transparent,var(--bg) 45%)}
+.nav .chips{flex:1;min-width:0;margin:0;padding:0;border-radius:22px}
+.ver{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;font-size:14px;font-weight:600;color:#fff;text-decoration:none!important}
+.nota{display:grid;grid-template-columns:56px minmax(0,1fr);padding:16px 0;border-top:1px solid var(--line);font-size:16px;line-height:1.4}
+.nota b{font-size:20px;line-height:1.2;font-weight:800}
 .griglia{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .tre{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .num{font-size:26px;font-weight:600}
 .carta{display:flex;flex-direction:column;gap:6px}
 .indietro{display:inline-flex;align-items:center;gap:4px;height:44px;align-self:flex-start;padding:0 10px 0 0;background:none;font-size:16px}
-.tab .r{display:grid;gap:8px;align-items:center;min-height:42px;border-top:1px solid rgba(255,255,255,.10);font-size:15px;white-space:nowrap}
-.tab .t{min-height:28px;border:0;font-size:12px;font-weight:600;color:#DCE7F3}
+.tab .r{display:grid;gap:8px;align-items:center;min-height:42px;border-top:1px solid var(--line);font-size:15px;white-space:nowrap}
+.tab .t{min-height:28px;border:0;font-size:12px;font-weight:600;color:var(--sub)}
 .tab .ora-adesso{background:rgba(255,255,255,.14);margin:0 -10px;padding:0 10px;border-radius:10px}
 .tab{padding:12px 16px}
 .dx{text-align:right}
-.voce{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-top:1px solid rgba(255,255,255,.10)}
+.voce{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-top:1px solid var(--line)}
 .voce:first-child{border:0}
 .voce b{font-weight:600}
 input{height:48px;width:100%;border-radius:14px;border:1px solid rgba(255,255,255,.45);background:#fff;color:#14253D;padding:0 14px;font-size:16px}
@@ -67,7 +92,7 @@ input{height:48px;width:100%;border-radius:14px;border:1px solid rgba(255,255,25
 .citta{display:flex;align-items:center;padding:8px 6px;border-radius:18px}
 .citta button{background:none;height:52px}
 .quad{width:44px;flex:none;padding:0;display:flex;align-items:center;justify-content:center}
-.pie{font-size:12px;color:#DCE7F3;text-align:center;line-height:1.5}
+.pie{font-size:13px;color:var(--sub);text-align:center;line-height:1.5}
 .pie a{text-decoration:underline}
 .pie button{background:none;font-size:13px;text-decoration:underline;min-height:44px;padding:0 12px}
 svg{flex:none}
@@ -106,7 +131,7 @@ const ICONE = {
   poco: ['#FFE0B0', 'M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41M15.947 12.65a4 4 0 0 0-5.925-4.128M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6z'],
   nuvola: ['#E6EDF5', 'M17.5 19H8a5 5 0 1 1 1.1-9.9A6 6 0 0 1 20 11.5 3.75 3.75 0 0 1 17.5 19z'],
   nebbia: ['#E6EDF5', NUVOLA + 'M6 18h12M8 21h8'],
-  pioggia: ['#9CCBFF', NUVOLA + 'M8 18l-1 3M12 18l-1 3M16 18l-1 3'],
+  pioggia: ['#B5DAFF', NUVOLA + 'M8 18l-1 3M12 18l-1 3M16 18l-1 3'],
   neve: ['#FFFFFF', NUVOLA + 'M8 18.5h.01M12 18.5h.01M16 18.5h.01M10 21.500h.01M14 21.500h.01'],
   temporale: ['#FFD08A', NUVOLA + 'M13 13l-3 4h4l-3 5']
 };
@@ -474,6 +499,128 @@ function avviso(q) {
   return out.join(' · ');
 }
 
+/* ===== VERSIONI: a ogni modifica si aggiunge una riga in cima ===== */
+const VERSIONI = [
+  ['2.0', '1 gennaio 2027', 'Nuovo aspetto Orizzonte sul mare, che cambia con l’ora e il tempo. Numero di versione nell’app.'],
+  ['1.4', '1 gennaio 2027', 'Orari degli avvisi più chiari e settore della Sicilia confrontato con la città'],
+  ['1.3', '31 dicembre 2026', 'Avvisi scaricati ogni 15 minuti'],
+  ['1.2', '31 dicembre 2026', 'Avvisi dell’Aeronautica Militare in base alla città'],
+  ['1.1', '30 dicembre 2026', 'Allerte della Protezione Civile, spunta verde, riquadro Previsione'],
+  ['1.0', '29 dicembre 2026', 'Prima versione dell’app']
+];
+
+/* ===== SCENA "ORIZZONTE SUL MARE" =====
+   Colori in quest'ordine: cielo alto, medio, basso, mare, monte chiaro, monte scuro, onda lontana,
+   onda vicina, pagina, riquadri, righe, testo secondario, nuvola, ombra della nuvola */
+const limita = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const mischia = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - t) + parseInt(b.substr(i, 2), 16) * t).toString(16).padStart(2, '0')).join('');
+const fondi = (a, b, t) => a.map((x, i) => mischia(x, b[i], t));
+const tinte = t => t.split(' ').map(x => '#' + x);
+const NOTTE = tinte('081527 16304b 274a6b 1c3c59 152c43 0f2236 17334d 112840 0b1d30 1a324b 3c556f c6d5e4 31475e 22374d');
+const GIORNO = tinte('5db4dc 90cee6 c3e8ef 2ba0b0 5f9a78 4a8268 1f8a9d 146c82 0c5269 125b72 4488a0 d2eaf1 ffffff d5ebf1');
+const MATTINA = [tinte('1f3a56 7c6f88 e59a86 466579 38526a 2c4358 35536b 274258 183148 27455e 49677f d0dfe9 9a8a9c 74687f'), tinte('86b4cc f3cdbd ffb391 6f93a3 68818f 526d7e 4d7387 365a70 24435a 335970 55788d d3e1ea ffe9df f0b3a4')];
+const SERA = [tinte('1b3a54 8a6f7c ea8a5c 2a5668 2f4e62 243f51 204a5c 183c4d 0e2c3c 1b4254 3a6173 c9dde5 957a80 6d5a68'), tinte('8fc4c9 f3d9a4 f7a65a 2f7f8c 5c8a8c 46757b 1f6878 17505f 0f3a48 1b5261 3f6e7b c9dfe4 fff6e2 e9b98a')];
+const GRIGIO = tinte('8fa3ac a9b8be c3ced1 5e8390 667d7a 546a68 4a7080 355a69 22424f 31525f 557582 d9e4e8 e3e9eb b4c1c6');
+const TEMPESTA = tinte('38444c 5e6d74 85959b 55707a 4b5a60 3c4a51 486069 36494f 263138 38464f 5b6b75 d3dce0 4a575f 353f46');
+const BUIO = tinte('0d151d 1a2731 2b3b47 24343f 1d2a34 151f28 1f2e39 18242e 121c25 22303b 43525e cbd6de 33434f 26343f');
+const chiarore = h => { const [x, y, z] = [1, 3, 5].map(i => { const v = parseInt(h.substr(i, 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * x + .7152 * y + .0722 * z; };
+const contrasto = (a, b) => { const [x, y] = [chiarore(a), chiarore(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+function tema(c, q, ms = Date.now()) {
+  const alt = altezza(solePos, ms, c), sale = altezza(solePos, ms + 6e5, c) > alt, o = q?.ora, cod = o?.c ?? 0;
+  const tipo = cod >= 95 ? 'temporale' : cod >= 85 || cod >= 71 && cod <= 77 ? 'neve' : cod >= 51 ? 'pioggia' : cod >= 45 ? 'nebbia' : cod === 3 ? 'coperto' : cod === 2 ? 'poco' : cod === 1 ? 'quasi' : 'sereno';
+  const [crep, oro] = sale ? MATTINA : SERA;
+  const ser = alt <= -9 ? NOTTE : alt <= -4 ? fondi(NOTTE, crep, (alt + 9) / 5) : alt <= 1 ? fondi(crep, oro, (alt + 4) / 5) : alt <= 4 ? oro : alt <= 14 ? fondi(oro, GIORNO, (alt - 4) / 10) : GIORNO;
+  const gr = fondi(BUIO, tipo === 'temporale' ? TEMPESTA : tipo === 'pioggia' || tipo === 'neve' ? fondi(GRIGIO, TEMPESTA, o.mm > 4 ? .75 : o.mm >= 1 ? .45 : .2) : GRIGIO, limita((alt + 7) / 12));
+  const t = fondi(ser, gr, { sereno: 0, quasi: 0, poco: .12, coperto: .8, nebbia: .85, pioggia: .92, neve: .85, temporale: 1 }[tipo]);
+  const peggio = k => Math.min(...[t[0], mischia(t[0], t[1], .7)].map(x => contrasto(k, x)));
+  const scuro = peggio('#06212e') >= peggio('#ffffff');
+  // nei passaggi il cielo in alto si sposta quel poco che serve perché le scritte restino leggibili
+  const ink = scuro ? '#06212e' : '#ffffff';
+  for (let i = 0; i < 12 && peggio(ink) < 4.6; i++) { t[0] = mischia(t[0], scuro ? '#ffffff' : '#06121c', .08); t[1] = mischia(t[1], scuro ? '#ffffff' : '#06121c', .08); }
+  return { t, ink, alt, sale, tipo, notte: alt < -.833, tasto: scuro ? '#0c2d38' : t[9] };
+}
+function onde(y, amp, passo, col, op, schiuma) {
+  let d, cr = '', n = Math.ceil(390 / passo) + 2;
+  if (schiuma) {
+    const S = passo * 1.15, A = amp * .85, x0 = -20 - y % 50;
+    d = `M${x0} ${y}`;
+    for (let i = 0; i < n; i++) {
+      d += `c${.4 * S} 0 ${.5 * S} ${-A} ${.72 * S} ${-A} ${.02 * S} ${.5 * A} ${.1 * S} ${A} ${.28 * S} ${A}`;
+      cr += `M${(x0 + i * S + .52 * S).toFixed(1)} ${(y - .8 * A).toFixed(1)}q${(.09 * S).toFixed(1)} ${(-.2 * A).toFixed(1)} ${(.2 * S).toFixed(1)} ${(-.2 * A).toFixed(1)}`;
+    }
+  } else { d = `M-20 ${y}`; for (let i = 0; i < n; i++) d += `c${.35 * passo} ${-amp} ${.65 * passo} ${-amp} ${passo} 0`; }
+  return `<path d="${d}V472H-90Z" fill="${col}" opacity="${op}"/>` + (cr ? `<path d="${cr}" fill="none" stroke="#dfeaec" stroke-width="5" stroke-linecap="round" opacity="${schiuma}"/>` : '');
+}
+const nube = (x, y, s, a, b, op = 1) => `<g transform="translate(${x} ${y}) scale(${s})" opacity="${op}"><path d="M30 60C6 60 0 40 16 32 14 14 36 6 48 16 60-6 96-2 100 20 122 14 138 30 132 46 134 56 126 60 118 60Z" fill="${a}"/><path d="M8 52h124c-1 6-7 9-14 9H28C18 61 11 58 8 52Z" fill="${b}"/></g>`;
+const STELLE = [[206, 34, 1.6], [250, 62, 1.2], [284, 28, 1.8], [190, 96, 1.3], [222, 142, 1.8], [352, 106, 1.4], [366, 178, 1.7], [196, 196, 1.2], [246, 214, 1.5], [330, 222, 1.2], [20, 216, 1.3], [120, 218, 1.5], [160, 176, 1.1], [374, 246, 1.2], [290, 246, 1]].map(s => `<circle cx="${s[0]}" cy="${s[1]}" r="${s[2]}"/>`).join('');
+const GOCCE = [[190, 236], [222, 250], [306, 240], [276, 262], [60, 216], [334, 256], [130, 226], [250, 232], [206, 290], [30, 232], [292, 304], [366, 236], [160, 270], [96, 206], [350, 300], [240, 300], [110, 280]];
+function scena(c, q, T, ms = Date.now()) {
+  const { t, alt, sale, tipo } = T, o = q?.ora || {}, chiuso = ['coperto', 'nebbia', 'pioggia', 'neve', 'temporale'].includes(tipo), coperto = ['pioggia', 'neve', 'temporale', 'coperto'].includes(tipo);
+  const s = sole(c, q ? q.d.off : 3600, q ? q.oggi : giornoRoma()), fr = s.alba && s.tram ? limita((ms - s.alba) / (s.tram - s.alba)) : .5;
+  const alto = (a, m) => 306 - 185 * limita(a / m, -.4, 1), sx = 215 + 115 * fr, sy = alto(alt, 32), oro = limita((alt - 2) / 12);
+  let dietro = '', lx = sx, luce = '';
+  const buio = limita((-alt - 4) / 6);
+  if (buio && !chiuso) dietro += `<g fill="#fff" opacity="${(buio * (tipo === 'poco' ? .5 : 1)).toFixed(2)}">${STELLE}</g>`;
+  if (alt > -4 && !chiuso) {
+    const disco = mischia(sale ? '#fff1d6' : '#fff3d2', '#fff2b8', oro), alone = mischia(sale ? '#ffe0c2' : '#ffdf9e', '#fff3c4', oro);
+    dietro += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${(72 - 10 * oro).toFixed(1)}" fill="${alone}" opacity=".45"/><circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${(42 - 4 * oro).toFixed(1)}" fill="${disco}"/>`;
+    if (alt > -1) luce = mischia('#ffe2a8', '#e9fbff', oro);
+  } else if (!chiuso && alt <= -4) {
+    const la = altezza(lunaPos, ms, c);
+    if (la > 0) {
+      const su = altezza(lunaPos, ms + 6e5, c) > la, k = 57 * (1 - limita(la / 55));
+      lx = su ? 272 - k : 272 + k;
+      const ly = alto(la, 55), f = cos(s.el), rx = Math.abs(f) * 10;
+      dietro += `<circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="56" fill="#dfe9f5" opacity=".1"/><g transform="translate(${lx.toFixed(1)} ${ly.toFixed(1)}) scale(${s.el < 180 !== c.lat < 0 ? 3.4 : -3.4} 3.4)"><circle r="10" fill="${mischia(t[1], '#ffffff', .12)}"/><path d="M0-10A10 10 0 0 1 0 10A${rx.toFixed(2)} 10 0 0 ${f > 0 ? 0 : 1} 0-10z" fill="#f6f1dc"/></g>`;
+      if ((1 - f) / 2 > .25) luce = '#e8e6d6';
+    }
+  }
+  const [a, b] = [t[12], t[13]], a2 = mischia(a, t[0], .35), b2 = mischia(b, t[0], .35);
+  if (tipo === 'quasi') dietro += nube(262, 214, .6, a, b);
+  if (tipo === 'poco') dietro += nube(246, 150, .85, a, b) + nube(206, 222, .5, a, b) + nube(326, 222, .45, a, b);
+  if (coperto) dietro += nube(206, 92, 1.3, a2, b2) + nube(-46, 180, 1.1, a2, b2) + nube(146, 146, 1.1, mischia(a, t[0], .15), b) + (tipo === 'temporale' ? '<path d="M268 196l-26 52h20l-12 50 42-64h-22l18-38Z" fill="#ffdc6b"/>' : '') + nube(236, 128, 1.25, a, b);
+  const v = o.v || 0, h = o.o || 0, amp = Math.round(limita(Math.max(6 + v * .35, 6 + h * 9), 6, 32)), mosso = v >= 38 || h >= 1.5 || tipo === 'temporale', sch = mosso ? (T.notte ? .5 : .95) : 0;
+  const A = mosso ? Math.max(amp, 24) : amp;
+  // stagione: colline più verdi d'inverno, dorate d'estate
+  const estate = alt > 0 ? limita((altezza(solePos, s.mezzo || ms, c) - 45) / 30) * .55 : 0, m1 = mischia(t[4], '#a99f62', estate), m2 = mischia(t[5], '#8c8450', estate);
+  let davanti = '';
+  if (tipo === 'pioggia' || tipo === 'temporale') davanti = `<path d="${GOCCE.slice(0, tipo === 'temporale' || o.mm > 4 ? 17 : o.mm >= 1 ? 12 : 7).map(p => `M${p[0]} ${p[1]}l-9 26`).join('')}" stroke="${T.notte ? '#9db4c2' : '#e1ebee'}" stroke-width="2.5" stroke-linecap="round" opacity=".75"/>`;
+  if (tipo === 'neve') davanti = `<g fill="#fff">${GOCCE.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5"/>`).join('')}</g>`;
+  if (tipo === 'nebbia') davanti = [[-30, 240, 260], [120, 262, 300], [-20, 288, 330], [90, 316, 330], [-40, 344, 300]].map(p => `<rect x="${p[0]}" y="${p[1]}" width="${p[2]}" height="18" rx="9" fill="${mischia(t[2], '#ffffff', T.notte ? .12 : .4)}" opacity=".6"/>`).join('');
+  const bx = lx < 262 ? 312 : 200, vela = mischia('#ffffff', t[2], T.notte ? .55 : .04), barca = mosso ? '' : `<g transform="translate(${bx} 350)"><path d="M8 0L30-42V0Z" fill="${vela}"/><path d="M34 0V-34L50 0Z" fill="${mischia('#f2d3a6', t[2], T.notte ? .6 : .1)}"/><path d="M0 4h54l-9 12H10Z" fill="${mischia('#b5412c', t[7], T.notte ? .75 : .2)}"/>${T.notte ? '<circle cx="31" cy="-42" r="3" fill="#ffd27a"/>' : ''}</g>`;
+  const lumi = T.notte ? '<g fill="#ffd27a"><circle cx="82" cy="304" r="2"/><circle cx="98" cy="306" r="2"/><circle cx="112" cy="303" r="2"/><circle cx="126" cy="307" r="2"/><circle cx="142" cy="306" r="2"/></g>' : '';
+  return `<div class="scena" style="background:${t[0]}"><svg viewBox="0 0 390 470" aria-hidden="true"><defs><linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t[0]}"/><stop offset=".6" stop-color="${t[1]}"/><stop offset="1" stop-color="${t[2]}"/></linearGradient><linearGradient id="gm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t[3]}"/><stop offset="1" stop-color="${t[8]}"/></linearGradient></defs><rect width="390" height="330" fill="url(#gc)"/>${dietro}<path d="M0 282C26 270 40 240 70 236c22-3 30 14 48 20 24 8 40 30 74 60H0Z" fill="${m1}"/><path d="M0 282C26 270 40 240 70 236c-10 24-22 50-26 80H0Z" fill="${m2}"/>${lumi}<rect y="312" width="390" height="159" fill="url(#gm)"/>${luce && !mosso ? `<path d="M${(lx - 38).toFixed(1)} 321h76m-68 12h60m-72 13h84" stroke="${luce}" stroke-width="5" stroke-linecap="round" opacity=".65"/>` : ''}${onde(356, A, 66, t[6], .8, sch)}${barca}${onde(398, A * 1.2, 80, t[7], 1, sch)}${onde(446, A * (mosso ? 1.1 : 1.35), 98, t[8], 1, sch)}<rect y="446" width="390" height="25" fill="${t[8]}"/>${davanti}</svg></div><div class="velo"></div>`;
+}
+function frase(q, notte) { // la previsione in una riga
+  const av = avviso(q);
+  if (av) return av.replace(' · ', ', r').replace(', rR', ', r');
+  const f = q.d.ore.slice(q.i, q.i + 24), fine = notte ? f.findIndex((o, i) => i && !q.notte(o.t)) : f.findIndex(o => q.notte(o.t)), p = f.slice(0, fine > 0 ? fine : 6), c = p.map(o => o.c ?? 3);
+  const parte = k => c.filter(k).length / c.length, piove = parte(x => x >= 51) > .2;
+  const cheCielo = (a, b, d, e) => parte(x => x >= 45 && x <= 48) >= .3 ? 'nebbia' : piove ? 'pioviggine' : parte(x => x <= 1) >= .75 ? a : parte(x => x === 3) >= .75 ? d : parte(x => x <= 2) >= .8 ? b : e;
+  if (notte) {
+    const min = p.reduce((a, o) => o.T < a.T ? o : a), k = cheCielo('serena', 'poco', 'nuvolosa', 'var');
+    return ({ serena: 'Notte serena', poco: 'Notte con poche nuvole', nuvolosa: 'Notte nuvolosa', var: 'Notte tra nuvole e schiarite', nebbia: 'Nebbia nella notte', pioviggine: 'Notte con qualche goccia' })[k] + (min === p[0] ? '' : ', ' + g0(min.T) + ' verso le ' + +min.t.slice(11, 13));
+  }
+  return ({ sereno: 'Sereno fino al tramonto', poco: 'Poche nuvole fino al tramonto', coperto: 'Cielo coperto fino al tramonto', var: 'Nuvole e schiarite fino al tramonto', nebbia: 'Nebbia nelle prossime ore', pioviggine: 'Qualche goccia, poca pioggia' })[cheCielo('sereno', 'poco', 'coperto', 'var')];
+}
+function grafico(q) { // prossime 24 ore: temperatura in alto, pioggia sotto
+  const P = q.d.ore.slice(q.i, q.i + 24), W = 62, L = P.length * W, T = P.map(o => o.T), hi = maxDi(T), amp = Math.max(6, hi - minDi(T)), tetto = Math.max(4, maxDi(P.map(o => o.mm)) || 0), piove = P.some(o => o.mm >= .1);
+  const x = i => 18 + i * W, y = P.map(o => 32 + (hi - o.T) / amp * 42);
+  let d = `M${x(0)} ${y[0].toFixed(1)}`;
+  for (let i = 1; i < P.length; i++) d += `C${x(i - 1) + W / 2} ${y[i - 1].toFixed(1)} ${x(i) - W / 2} ${y[i].toFixed(1)} ${x(i)} ${y[i].toFixed(1)}`;
+  return `<svg width="${L}" height="212" viewBox="0 0 ${L} 212" role="img" aria-label="Temperatura e pioggia nelle prossime 24 ore" style="display:block;font-family:inherit"><path d="${d}" fill="none" stroke="#ffc36b" stroke-width="4" stroke-linecap="round"/><g text-anchor="middle">${P.map((o, i) => { const b = (o.mm || 0) >= .1 ? Math.max(3, o.mm / tetto * 34) : 0; return `<text x="${x(i)}" y="${(y[i] - 13).toFixed(1)}" fill="#fff" font-size="17" font-weight="700">${g0(o.T)}</text>${b ? `<rect x="${x(i) - 14}" y="${(148 - b).toFixed(1)}" width="28" height="${b.toFixed(1)}" rx="3" fill="#7cc8e6"/><text x="${x(i)}" y="${(142 - b).toFixed(1)}" fill="#fff" font-size="13" font-weight="600">${n1(o.mm)}</text>` : ''}<text x="${x(i)}" y="170" fill="var(--sub)" font-size="14"${i ? '' : ' font-weight="700"'}>${i ? +o.t.slice(11, 13) : 'Ora'}</text>`; }).join('')}</g><path d="M0 149H${L}" stroke="var(--line)" stroke-width="1.5"/>${piove ? '' : `<text x="4" y="136" fill="var(--sub)" font-size="14">Niente pioggia nelle prossime 24 ore</text>`}${P.map((o, i) => `<g transform="translate(${x(i) - 11} 182)">${icona(o.c, q.notte(o.t), 22)}</g>`).join('')}</svg>`;
+}
+function inEvidenza(q, s, T, mm) { // il dato più utile in questo momento
+  const o = q.ora, resto = q.giorni[0].ore.filter(x => x.t >= o.t), off = q.d.off, uv = o.uv, raf = resto.reduce((a, x) => (x.g || 0) > (a.g || 0) ? x : a, o);
+  const r = (p, a, b, d, col) => ({ p, h: `<a class="grande" href="#/${p}/0" style="background:${col}"><div>${a}<b${b.length > 12 ? ' style="font-size:24px;line-height:1.4"' : ''}>${b}</b></div><div style="text-align:right">${d}</div></a>` });
+  if (mm >= .2) { const top = resto.reduce((a, x) => (x.mm || 0) > (a.mm || 0) ? x : a); return r('pioggia', 'Pioggia entro mezzanotte', n1(mm) + ' mm', top === o ? 'più forte<br>adesso' : 'più forte<br>verso le ' + +top.t.slice(11, 13), '#7cc8e6'); }
+  if (raf.g >= 50) return r('vento', 'Raffiche fino a', n0(raf.g, ' km/h'), raf === o ? 'adesso' : 'verso<br>le ' + +raf.t.slice(11, 13), '#b9dccf');
+  if (T.notte && Date.now() > s.mezzo) return r('sole', 'Luna', fase(s.el), 'illuminata<br>al ' + Math.round((1 - cos(s.el)) * 50) + '%', '#e9e4cd');
+  if ((T.sale && T.alt < 10 || no(uv)) && s.alba && s.tram) return r('sole', 'Ore di luce oggi', durata(s.tram - s.alba), 'tramonto<br>alle ' + hm(s.tram, off), '#ffc9a3');
+  if (no(uv)) return { p: '', h: '' };
+  return r('sole', 'Indice UV adesso', Math.round(uv) + ', ' + uvt(uv), 'tramonto<br>alle ' + hm(s.tram, off), '#ffe08a');
+}
+
 /* ===== PAGINE ===== */
 const app = document.getElementById('app');
 const COLORI = [['#2E7D4F', '#fff', 'Nessuna'], ['#FFD54A', '#2A1B00', 'Gialla'], ['#FF9A3D', '#2A1500', 'Arancione'], ['#C62828', '#fff', 'Rossa']];
@@ -545,26 +692,33 @@ const piede = ore => `<div class="pie">Modello: ${fonte(ore)}<br>Dati: <a href="
 const PAGINE = {
   home(q) {
     const c = citta(), d = dati[attiva], gira = tutte || inCorso[attiva];
-    const chips = `<div class="scorri chips">${elenco.map(x => { const w = quadro(x), on = id(x) === attiva; return `<button class="chip${on ? ' on' : ''}" aria-pressed="${on}" data-a="citta" data-v="${id(x)}">${esc(x.nome)}${w ? ' ' + g0(w.ora.T) : ''}</button>`; }).join('')}</div>`;
-    const capo = `<div class="riga"><div><h1 style="font-size:22px">${esc(c.nome)}</h1><div class="sub">${q ? dataL(q.oggi) : '&nbsp;'}</div><div class="pic">${gira ? 'Aggiorno i dati…' : d ? 'Ultimo aggiornamento: ' + orario(d.preso) : '&nbsp;'}</div></div><div style="display:flex;gap:10px"><button class="tondo${gira ? ' gira' : ''}" data-a="aggiorna" aria-label="Aggiorna">${svg('M20 11a8 8 0 1 0-2.300 6.300M20 5v6h-6', gira ? '#14253D' : '#fff', 21, 2, `style="animation-delay:-${Date.now() % 1000}ms"`)}</button><a class="tondo" href="#/citta" aria-label="Le mie città">${svg('M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', '#fff', 20)}</a></div></div>`;
-    if (!q) return capo + chips + riquadroAllerte(c) + `<div class="box" style="text-align:center;padding:40px 16px">${inCorso[attiva] || !errori[attiva] ? 'Carico le previsioni…' : 'Non riesco a scaricare i dati.<br>Controlla la connessione.<br><br><button class="chip" data-a="aggiorna">Riprova</button>'}</div>`;
-    const o = q.ora, nt = q.notte(o.t), g = q.giorni[0], av = avviso(q), s = sole(c, q.d.off, q.oggi);
-    const lo = minDi(q.giorni.map(x => x.min)), hi = maxDi(q.giorni.map(x => x.max)), amp = Math.max(1, hi - lo);
-    const prox = q.d.ore.slice(q.i, q.i + 24), mm = g.ore.filter(x => x.t >= o.t).reduce((a, x) => a + (x.mm || 0), 0), pr = maxDi(g.ore.filter(x => x.t >= o.t).map(x => x.pr));
-    const carta = (nome, p, v, n, largo) => `<a class="box carta" href="#/${p}/0"${largo ? ' style="grid-column:span 2"' : ''}><div class="riga"><div class="tit">${nome}</div>${freccia}</div><div class="num">${v}</div><div class="pic">${n}</div></a>`;
-    return capo + chips + (errori[attiva] && !gira ? `<div class="fallito">Aggiornamento non riuscito. Vedi i dati ${/^\d/.test(orario(d.preso)) && !/ /.test(orario(d.preso)) ? 'delle ' : 'di '}${orario(d.preso)}.</div>` : '') + riquadroAllerte(c) + (av ? `<div class="previsione">${/^Raff/.test(av) ? svg('M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8a2.500 2.500 0 1 1-2.500 2.500', '#9CCBFF', 22) : svg(ICONE[/tempor/i.test(av) ? 'temporale' : 'pioggia'][1], '#9CCBFF', 22)}<div><span class="pic">Previsione</span><br>${av}</div></div>` : '') +
-      `<div class="adesso">${icona(o.c, nt, 88, 1.5)}<div class="gradi">${g0(o.T)}</div><div style="font-size:18px;font-weight:500">${cielo(o.c, nt)[1]}</div><div class="sub">Max ${g0(g.max)} · Min ${g0(g.min)} · Percepita ${g0(o.P)}</div></div>
-      <div class="box" style="padding-right:0"><div class="riga" style="padding:0 16px 12px 0"><div class="tit">Prossime ore</div><div class="pic">Scorri ‹ ›</div></div>
-      <div class="scorri" id="ore" style="gap:6px;padding-right:16px">${prox.map((h, i) => `<div class="ora"><div class="pic">${i ? h.t.slice(11, 13) : 'Ora'}</div>${icona(h.c, q.notte(h.t), 24)}<div style="font-weight:600">${g0(h.T)}</div><div style="font-size:12px;color:#9CCBFF;height:15px">${h.mm >= .1 ? n1(h.mm) + ' mm' : ''}</div></div>`).join('')}</div></div>
-      <div class="box"><div class="tit" style="padding-bottom:10px">Prossimi ${q.giorni.length} giorni · tocca un giorno</div>${q.giorni.map((x, i) => `<a class="giorno" href="#/giorno/${i}"><div style="font-weight:500">${i ? dataL(x.g, 1) : 'Oggi'}</div>${icona(x.cod, false, 22)}<div class="sub dx">${g0(x.min)}</div><div class="barra"><i style="left:${(x.min - lo) / amp * 100}%;right:${(hi - x.max) / amp * 100}%"></i></div><div class="dx" style="font-weight:600">${g0(x.max)}</div>${freccia}</a>`).join('')}</div>
-      <div class="griglia">${carta('Vento', 'vento', n0(o.v, ' km/h'), 'Da ' + dir(o.d, 1))}${carta('Pioggia', 'pioggia', n0(pr, '%'), mm >= .1 ? n1(mm) + ' mm entro mezzanotte' : 'Non prevista oggi')}${carta('Umidità', 'umidita', n0(o.U, '%'), aria(o.U))}${carta('Alba / Tramonto', 'sole', hm(s.alba, q.d.off), 'Tramonto ' + hm(s.tram, q.d.off))}${q.d.mare && !no(o.o) ? carta('Mare', 'mare', 'Onde ' + n1(o.o) + ' m', mare(o.o) + (no(o.oa) ? '' : ' · acqua ' + g0(o.oa)), 1) : ''}</div>
-      <div class="pie">Meteo: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> · ItaliaMeteo-ARPAE · ECMWF<br>Allerte: Dipartimento della Protezione Civile<br>Avvisi: Aeronautica Militare, <a href="${SITOMA}" target="_blank" rel="noopener">MeteoAlarm</a></div>`;
+    const T = tema(c, q), nav = `<nav class="nav" aria-label="Città preferite"><div class="scorri chips">${elenco.map(x => { const w = quadro(x), on = id(x) === attiva; return `<button class="chip${on ? ' on' : ''}" aria-pressed="${on}" data-a="citta" data-v="${id(x)}">${esc(x.nome)}${w ? ' ' + g0(w.ora.T) : ''}</button>`; }).join('')}</div><a class="tondo" href="#/citta" aria-label="Le mie città">${svg('M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', '#fff', 20)}</a></nav>`;
+    const quando = d ? orario(d.preso) : '', agg = gira ? 'Aggiorno i dati…' : d ? (/^\d\d:/.test(quando) ? 'Aggiornato alle ' + quando : 'Ultimo aggiornamento: ' + quando) : '&nbsp;';
+    const hero = `<section class="hero">${scena(c, q, T)}<div class="testo"><div class="riga" style="align-items:flex-start"><div><h1 style="font-size:26px">${esc(c.nome)}</h1><p style="margin:4px 0 0;font-size:14px;font-weight:600">${agg}</p></div><button class="tondo${gira ? ' gira' : ''}" data-a="aggiorna" aria-label="Aggiorna">${svg('M20 11a8 8 0 1 0-2.300 6.300M20 5v6h-6', gira ? '#14253D' : '#fff', 21, 2.2, `style="animation-delay:-${Date.now() % 1000}ms"`)}</button></div>${q ? `<div class="gradi">${g0(q.ora.T)}</div><p style="margin:0;font-size:15px;font-weight:600">Max ${g0(q.giorni[0].max)}, min ${g0(q.giorni[0].min)}</p>` : ''}</div></section>`;
+    const versione = `<div><a class="ver" href="#/versioni">Versione ${VERSIONI[0][0]}${svg('M9 5l7 7-7 7', '#fff', 15, 2.6)}</a></div>`;
+    if (!q) return hero + riquadroAllerte(c) + `<div class="box" style="text-align:center;padding:40px 16px">${inCorso[attiva] || !errori[attiva] ? 'Carico le previsioni…' : 'Non riesco a scaricare i dati.<br>Controlla la connessione.<br><br><button class="chip on" data-a="aggiorna">Riprova</button>'}</div>` + nav + `<div class="pie">${versione}</div>`;
+    const o = q.ora, nt = q.notte(o.t), s = sole(c, q.d.off, q.oggi), resto = q.giorni[0].ore.filter(x => x.t >= o.t);
+    const mm = resto.reduce((a, x) => a + (x.mm || 0), 0), pr = maxDi(resto.map(x => x.pr)), ev = inEvidenza(q, s, T, mm);
+    const ora = Date.now(), dom = q.giorni[1] && sole(c, q.d.off, q.giorni[1].g).alba, alba = ora < s.alba || ora > s.tram && dom;
+    const mini = [['vento', 'Vento', n0(o.v) + ' <small>km/h</small>', 'da ' + dir(o.d)], ['umidita', 'Umidità', n0(o.U, '%'), (aria(o.U) || '&nbsp;').toLowerCase()], ['sole', alba ? 'Alba' : 'Tramonto', hm(ora < s.alba ? s.alba : alba ? dom : s.tram, q.d.off), 'Sole e luna']];
+    if (ev.p !== 'pioggia') mini.push(['pioggia', 'Pioggia', n0(pr, '%'), mm >= .1 ? n1(mm) + ' mm entro mezzanotte' : 'non prevista oggi']);
+    if (q.d.mare && !no(o.o)) mini.push(['mare', 'Mare', n1(o.o) + ' m', mare(o.o).toLowerCase() + (no(o.oa) ? '' : ', acqua ' + g0(o.oa))]);
+    return hero + `<div><div class="pic" style="margin-bottom:2px">Previsione</div><div class="frase">${frase(q, T.notte)}</div><div class="sub" style="margin-top:6px">Adesso ${cielo(o.c, nt)[1].toLowerCase().replace('notte serena', 'sereno')}, percepita ${g0(o.P)}</div></div>` +
+      (errori[attiva] && !gira ? `<div class="fallito">Aggiornamento non riuscito. Vedi i dati ${/^\d\d:/.test(quando) ? 'delle ' : 'di '}${quando}.</div>` : '') + riquadroAllerte(c) +
+      `<div><div class="riga" style="margin-bottom:8px"><div class="tit">Prossime ore</div>${q.d.ore.slice(q.i, q.i + 24).some(x => x.mm >= .1) ? '<div class="pic">pioggia in mm</div>' : ''}</div><div class="scorri" id="ore">${grafico(q)}</div></div>
+      <div style="display:flex;flex-direction:column;gap:10px">${ev.h}<div class="sei">${mini.map((m, i) => `<a class="mini${m[0] === 'sole' ? ' oro' : ''}" href="#/${m[0]}/0" style="grid-column:span ${i < 3 ? 2 : mini.length === 4 ? 6 : 3}"><span>${m[1]}</span><b>${m[2]}</b>${m[3]}</a>`).join('')}</div></div>
+      <div><div class="tit" style="margin-bottom:2px">Prossimi giorni</div>${q.giorni.map((x, i) => `<a class="giorno" href="#/giorno/${i}"><b>${i ? dataL(x.g, 1) + ' ' + +x.g.slice(8) : 'Oggi'}</b><span class="sub">${cielo(x.cod, false)[1]}</span><span><b>${g0(x.max)}</b> <span style="color:var(--sub)">${g0(x.min)}</span></span>${freccia}</a>`).join('')}</div>` + nav +
+      `<div class="pie">Meteo: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> · ItaliaMeteo-ARPAE · ECMWF<br>Allerte: Dipartimento della Protezione Civile<br>Avvisi: Aeronautica Militare, <a href="${SITOMA}" target="_blank" rel="noopener">MeteoAlarm</a>${versione}</div>`;
+  },
+  versioni() {
+    const [v, ...prima] = VERSIONI;
+    return `${indietro}<h1>Versioni</h1><div style="border-radius:20px;background:#ffe08a;color:#06293a;padding:18px"><div style="font-size:15px;font-weight:600">In uso ora</div><div style="font-size:44px;line-height:1.05;font-weight:800">${v[0]}</div><div style="margin-top:4px;font-size:14px;font-weight:600">${v[1]}</div><div style="margin-top:8px;line-height:1.4">${v[2]}</div></div><div><div class="tit" style="margin-bottom:10px">Versioni precedenti</div>${prima.map(x => `<div class="nota"><b>${x[0]}</b><div><div class="sub" style="font-size:14px">${x[1]}</div>${x[2]}</div></div>`).join('')}</div>`;
   },
   giorno(q, n) {
     const g = q.giorni[n], um = g.ore.map(o => o.U).filter(x => !no(x)), c3 = (t, v) => `<div class="box" style="padding:12px;border-radius:16px"><div class="pic">${t}</div><div style="font-size:18px;font-weight:600;margin-top:4px">${v}</div></div>`;
     return `${indietro}<div style="display:flex;align-items:center;gap:16px">${icona(g.cod, false, 72, 1.5)}<div><h1>${dataL(g.g)}</h1><div>${cielo(g.cod, false)[1]}</div><div class="sub">Max ${g0(g.max)} · Min ${g0(g.min)}</div></div></div>${sceltaGiorno(q, 'giorno', n)}
       <div class="tre">${c3('Pioggia', n1(g.mm) + ' mm')}${c3('Vento max', n0(g.v, ' km/h'))}${c3('Umidità', um.length ? Math.round(um.reduce((a, b) => a + b) / um.length) + '%' : '–')}</div>` +
-      tabella('42px 20px 30px 30px minmax(0,1fr) 58px', ['Ora', '', 'Temp', 'Perc.', 'Pioggia', 'Vento'], g.ore.map(o => ({ ora: o === q.ora, h: `${oraT(o)}${icona(o.c, q.notte(o.t), 20)}<div style="font-weight:600">${g0(o.T)}</div><div class="sub">${g0(o.P)}</div><div style="font-size:13px"><span style="color:#9CCBFF">${n0(o.pr, '%')}</span> <b>${o.mm >= .1 ? n1(o.mm) + ' mm' : ''}</b></div><div class="dx pic">${n0(o.v, ' km/h')}</div>` }))) + piede(g.ore);
+      tabella('42px 20px 30px 30px minmax(0,1fr) 58px', ['Ora', '', 'Temp', 'Perc.', 'Pioggia', 'Vento'], g.ore.map(o => ({ ora: o === q.ora, h: `${oraT(o)}${icona(o.c, q.notte(o.t), 20)}<div style="font-weight:600">${g0(o.T)}</div><div class="sub">${g0(o.P)}</div><div style="font-size:13px"><span style="color:#B5DAFF">${n0(o.pr, '%')}</span> <b>${o.mm >= .1 ? n1(o.mm) + ' mm' : ''}</b></div><div class="dx pic">${n0(o.v, ' km/h')}</div>` }))) + piede(g.ore);
   },
   vento(q, n) {
     const g = q.giorni[n], o = n ? g.ore.reduce((a, x) => x.v > a.v ? x : a) : q.ora, tetto = Math.max(20, maxDi(g.ore.map(x => Math.max(x.g || 0, x.v || 0))) || 0), P = f => linea(Array.from({ length: 24 }, (_, i) => g.ore.find(x => +x.t.slice(11, 13) === i)?.[f]), tetto);
@@ -576,7 +730,7 @@ const PAGINE = {
     const g = q.giorni[n], b = g.ore.filter(o => o.mm >= .1), in_ = b[0], top = b.length ? b.reduce((a, x) => x.mm > a.mm ? x : a) : null, col = x => x < 1 ? '#CFE5FF' : x <= 4 ? '#7FB8FF' : '#3D8BFF';
     const c2 = (t, v, s) => `<div class="box" style="border-radius:16px;padding:14px"><div class="pic">${t}</div><div style="font-size:24px;font-weight:600;margin:4px 0">${v}</div><div class="pic">${s}</div></div>`, q3 = (c, t) => `<div style="display:flex;align-items:center;gap:6px"><div style="width:12px;height:12px;border-radius:3px;background:${c}"></div>${t}</div>`;
     return testa('Pioggia', q, n) + sceltaGiorno(q, 'pioggia', n) + `<div class="griglia" style="gap:8px">${c2('Totale del giorno', n1(g.mm) + ' mm', b.length ? b.length + (b.length > 1 ? ' ore' : ' ora') + ' con pioggia' : 'Giornata asciutta')}${c2('Inizio pioggia', in_ ? '~ ' + in_.t.slice(11, 16) : 'Nessuna', top ? 'Più forte alle ' + top.t.slice(11, 13) : 'Probabilità max ' + n0(g.pr, '%'))}</div><div class="pic" style="display:flex;gap:14px;flex-wrap:wrap">${q3('#CFE5FF', 'Debole &lt; 1 mm/h')}${q3('#7FB8FF', 'Moderata 1–4')}${q3('#3D8BFF', 'Forte &gt; 4')}</div>` +
-      tabella('46px 44px minmax(0,1fr) 40px', ['Ora', 'Prob.', 'Intensità', 'mm/h'], g.ore.map(h => ({ ora: h === q.ora, h: `${oraT(h)}<div style="color:#9CCBFF">${n0(h.pr, '%')}</div><div style="display:flex;align-items:center;gap:8px">${barra(Math.min(100, (h.mm || 0) / 6 * 100), col(h.mm || 0))}<div class="pic" style="width:62px">${intensita(h.mm)}</div></div><div class="dx" style="font-weight:600">${n1(h.mm)}</div>` }))) + piede(g.ore);
+      tabella('46px 44px minmax(0,1fr) 40px', ['Ora', 'Prob.', 'Intensità', 'mm/h'], g.ore.map(h => ({ ora: h === q.ora, h: `${oraT(h)}<div style="color:#B5DAFF">${n0(h.pr, '%')}</div><div style="display:flex;align-items:center;gap:8px">${barra(Math.min(100, (h.mm || 0) / 6 * 100), col(h.mm || 0))}<div class="pic" style="width:62px">${intensita(h.mm)}</div></div><div class="dx" style="font-weight:600">${n1(h.mm)}</div>` }))) + piede(g.ore);
   },
   umidita(q, n) {
     const g = q.giorni[n], o = n ? g.ore[12] || g.ore[0] : q.ora;
@@ -600,7 +754,7 @@ const PAGINE = {
     if (!v.length) return testa('Mare', q, n) + sceltaGiorno(q, 'mare', n) + '<div class="box">Dati del mare non disponibili per questo giorno.</div>';
     const o = n || no(q.ora.o) ? v.reduce((a, x) => x.o > a.o ? x : a) : q.ora, mx = maxDi(v.map(x => x.o)), tetto = Math.max(1, mx), p = linea(Array.from({ length: 24 }, (_, i) => g.ore.find(x => +x.t.slice(11, 13) === i)?.o), tetto);
     const c2 = (t, x) => `<div class="box" style="border-radius:16px;padding:14px"><div class="pic">${t}</div><div style="font-size:24px;font-weight:600;margin-top:4px">${x}</div></div>`;
-    return testa('Mare', q, n) + sceltaGiorno(q, 'mare', n) + `<div class="box"><div class="pic">${o === q.ora ? 'Adesso' : 'Massimo, alle ' + o.t.slice(11, 16)}</div><div style="font-size:34px;font-weight:600">Onde ${n1(o.o)} m</div><div>${mare(o.o)} · da ${dir(o.od, 1)}</div><div class="sub">Massimo del giorno ${n1(mx)} m</div><svg width="100%" viewBox="0 0 322 96" role="img" aria-label="Altezza delle onde nella giornata" style="margin-top:10px"><path d="${p}" fill="none" stroke="#9CCBFF" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>${asse}</div><div class="griglia" style="gap:8px">${c2('Acqua', g0(o.oa))}${c2('Tempo tra le onde', no(o.op) ? '–' : Math.round(o.op) + ' secondi')}</div>` +
+    return testa('Mare', q, n) + sceltaGiorno(q, 'mare', n) + `<div class="box"><div class="pic">${o === q.ora ? 'Adesso' : 'Massimo, alle ' + o.t.slice(11, 16)}</div><div style="font-size:34px;font-weight:600">Onde ${n1(o.o)} m</div><div>${mare(o.o)} · da ${dir(o.od, 1)}</div><div class="sub">Massimo del giorno ${n1(mx)} m</div><svg width="100%" viewBox="0 0 322 96" role="img" aria-label="Altezza delle onde nella giornata" style="margin-top:10px"><path d="${p}" fill="none" stroke="#B5DAFF" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>${asse}</div><div class="griglia" style="gap:8px">${c2('Acqua', g0(o.oa))}${c2('Tempo tra le onde', no(o.op) ? '–' : Math.round(o.op) + ' secondi')}</div>` +
       tabella('48px 56px 56px minmax(0,1fr)', ['Ora', 'Onde', 'Da', 'Stato'], v.map(h => ({ ora: h === q.ora, h: `${oraT(h)}<div style="font-weight:600">${n1(h.o)} m</div><div style="display:flex;align-items:center;gap:4px">${ventola(h.od)}${dir(h.od)}</div><div class="dx pic">${mare(h.o)}</div>` }))) + '<div class="pie">Valori indicativi, non per la navigazione<br>Dati: Open-Meteo.com</div>';
   },
   allerte() {
@@ -637,7 +791,7 @@ let vista = null, scrollHome = 0, passi = 0;
 function disegna() {
   const [pag0, n0_] = location.hash.replace(/^#\/?/, '').split('/'), q = quadro(citta());
   let pag = PAGINE[pag0] ? pag0 : 'home';
-  if (!q && pag !== 'citta' && pag !== 'allerte') pag = 'home';
+  if (!q && !['citta', 'allerte', 'versioni'].includes(pag)) pag = 'home';
   const n = q ? Math.min(Math.max(0, parseInt(n0_) || 0), q.giorni.length - 1) : 0;
   const nuova = pag + '/' + n + '/' + attiva, cambio = nuova !== vista;
   // mentre si scrive il nome di una città si aggiorna solo la lista
@@ -645,10 +799,10 @@ function disegna() {
   const chipX = app.querySelector('.chips')?.scrollLeft || 0, oreX = document.getElementById('ore')?.scrollLeft || 0, y = scrollY;
   if (vista?.startsWith('home') && !nuova.startsWith('home')) scrollHome = y;
   app.innerHTML = PAGINE[pag](q, n);
-  let col = '#1E3A5F';
-  if (pag === 'home' && q) { const t = cielo(q.ora.c)[0], nt = q.notte(q.ora.t); col = ['pioggia', 'temporale', 'neve'].includes(t) ? (nt ? '#232C38' : '#3F4C5A') : nt ? '#131F3A' : t === 'sole' ? '#1A5490' : col; }
-  document.documentElement.style.background = col;
-  document.querySelector('meta[name=theme-color]').content = col;
+  app.className = pag === 'home' ? 'home' : '';
+  const T = tema(citta(), q), st = document.documentElement.style;
+  [['--bg', T.t[8]], ['--card', T.t[9]], ['--line', T.t[10]], ['--sub', T.t[11]], ['--ink', T.ink], ['--tasto', T.tasto]].forEach(x => st.setProperty(...x));
+  document.querySelector('meta[name=theme-color]').content = pag === 'home' ? T.t[0] : T.t[8];
   const riga = app.querySelector('.chips'), stessa = vista && vista.split('/')[0] === pag;
   if (riga) { riga.scrollLeft = stessa ? chipX : 0; const on = riga.querySelector('.on'); if (on && cambio) { const a = on.offsetLeft - riga.offsetLeft; if (a < riga.scrollLeft || a + on.offsetWidth > riga.scrollLeft + riga.clientWidth) riga.scrollLeft = a - 18; } }
   if (!cambio) { const o = document.getElementById('ore'); if (o) o.scrollLeft = oreX; scrollTo(0, y); }
