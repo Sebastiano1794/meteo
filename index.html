@@ -386,6 +386,14 @@ function statoAvvisi(c) {
   return { tipo: vecchio || avvisi.lista.some(o => !o.reg) ? 'nd' : 'nessuno' };
 }
 
+/* L'Aeronautica scrive solo "SETTORE NORD", senza dare i confini: una città è "fuori" solo se sta
+   chiaramente dalla parte opposta. Nel dubbio, e sempre per gli avvisi rossi, l'avviso resta in evidenza. */
+const FUORI = { sicil: { nord: c => c.lat < 37.2, sud: c => c.lat > 37.75, est: c => c.lon < 13.5, ovest: c => c.lon > 14.57 } };
+function fuoriSettore(c, o) {
+  const m = /^settor[ei] (.+)$/i.exec(o.sett || ''), k = FUORI[o.reg];
+  return !!m && !!k && o.l < 3 && m[1].toLowerCase().split(/\s*[,\/-]\s*|\s+e\s+|\s+/).filter(Boolean).every(p => !!k[p] && k[p](c));
+}
+
 /* ===== SOLE E LUNA (calcolati sul telefono) ===== */
 const RAD = Math.PI / 180, sin = g => Math.sin(g * RAD), cos = g => Math.cos(g * RAD);
 const giulia = ms => ms / 864e5 - 10957.5;
@@ -478,7 +486,7 @@ const VENTO = 'M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8a2.500 2.500 0 
 const SEGNI = { vento: VENTO, pioggia: ICONE.pioggia[1], temporali: ICONE.temporale[1], 'neve o ghiaccio': ICONE.neve[1], nebbia: ICONE.nebbia[1], caldo: ICONE.sole[1], mare: 'M2 8c2 0 2 2 4 2s2-2 4-2 2 2 4 2 2-2 4-2 2 2 4 2M2 15c2 0 2 2 4 2s2-2 4-2 2 2 4 2 2-2 4-2 2 2 4 2' };
 const segno = (f, col, dim) => svg(SEGNI[f] || 'M12 8v5M12 16h.01M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0', col, dim);
 const momento = ms => { const g = x => new Date(x).toLocaleDateString('sv-SE'), h = new Date(ms).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); return (g(ms) === g(Date.now()) ? 'oggi' : g(ms) === g(Date.now() + 864e5) ? 'domani' : new Date(ms).toLocaleDateString('it-IT', { weekday: 'long' })) + ' alle ' + h; };
-const durataAvv = o => o.da > Date.now() ? 'Da ' + momento(o.da) + ' a ' + momento(o.a) : 'Fino alle ' + momento(o.a).replace(/^(.*) alle (.*)$/, '$2 di $1');
+const durataAvv = o => o.da > Date.now() && momento(o.da).split(' alle ')[0] === momento(o.a).split(' alle ')[0] ? momento(o.da).replace(/^(.)(.*) alle (.*)$/, (_, i, g, h) => i.toUpperCase() + g + ', dalle ' + h) + ' alle ' + momento(o.a).split(' alle ')[1] : o.da > Date.now() ? 'Da ' + momento(o.da) + ' a ' + momento(o.a) : 'Fino alle ' + momento(o.a).replace(/^(.*) alle (.*)$/, '$2 di $1');
 const dove = o => esc(o.zona) + (o.sett ? ', ' + esc(o.sett.toLowerCase()) : '');
 function inCitta(c, o) { // previsione della città nelle ore dell'avviso
   const d = dati[id(c)];
@@ -506,7 +514,12 @@ function riquadroAllerte(c) {
     const a = massimo(s.oggi), b = s.domani ? massimo(s.domani) : 0;
     h += a && b && a === b && quali(s.oggi) === quali(s.domani) ? fascia(s.oggi, 'oggi e domani', s) : (a ? fascia(s.oggi, 'oggi', s) : '') + (b ? fascia(s.domani, 'domani', s) : '');
   }
-  if (v.tipo === 'avviso') { h += v.mie.slice(0, 3).map(o => fasciaAvv(c, o, v.vecchio)).join(''); if (v.mie.length > 3) h += rigaNeutra('Altri avvisi: ' + (v.mie.length - 3)); }
+  if (v.tipo === 'avviso') {
+    const qui = v.mie.filter(o => !fuoriSettore(c, o)), altrove = v.mie.filter(o => fuoriSettore(c, o));
+    h += qui.slice(0, 3).map(o => fasciaAvv(c, o, v.vecchio)).join('');
+    if (qui.length > 3) h += rigaNeutra('Altri avvisi: ' + (qui.length - 3));
+    h += altrove.map(o => rigaNeutra(`Avviso ${FEM[o.l]} · ${esc(o.f)}: ${dove(o)}<br><span class="pic">${durataAvv(o)}. ${esc(c.nome)} è fuori da questo settore${v.vecchio ? '. Non riesco a controllare se è cambiato' : ''}</span>`)).join('');
+  }
   if (v.tipo === 'nd') h += avvNonDisp;
   const dom = s.domani ? '' : '<br><span class="pic">' + (new Date().getHours() < 16 ? 'Per domani il bollettino esce nel pomeriggio' : 'Bollettino per domani non ancora disponibile') + '</span>';
   if (s.tipo === 'attesa' || v.tipo === 'attesa') h += '<div class="verde sub">Controllo allerte e avvisi…</div>';
@@ -594,7 +607,7 @@ const PAGINE = {
     const c = citta(), s = statoAllerte(c), av = statoAvvisi(c);
     const voce = (t, x) => `<div class="voce"><span class="sub">${t}</span><b style="text-align:right">${x}</b></div>`;
     const am = av.tipo === 'nd' ? avvNonDisp : av.tipo === 'attesa' ? '<div class="box">Controllo gli avvisi…</div>' : av.tipo === 'fuori' ? '' : (av.vecchio ? '<div class="fallito">Non riesco a controllare se gli avvisi sono cambiati.</div>' : '') + (av.tipo === 'nessuno' ? '<div class="box">Nessun avviso per questa regione.</div>' :
-      av.mie.map(o => { const p = inCitta(c, o); return `<div class="box"><div class="voce" style="min-height:58px;border:0"><div style="display:flex;gap:12px;align-items:center">${segno(o.f, COLORI[o.l][0] === '#C62828' ? '#FF8A80' : COLORI[o.l][0], 26)}<div><div style="font-weight:600">${esc(o.f[0].toUpperCase() + o.f.slice(1))}</div><div class="pic">${dove(o)}</div></div></div><span class="bollo" style="background:${COLORI[o.l][0]};color:${COLORI[o.l][1]}">${FEM[o.l][0].toUpperCase() + FEM[o.l].slice(1)}</span></div>${voce('Inizio', momento(o.da))}${voce('Fine', momento(o.a))}${o.em ? voce('Emesso', orario(o.em)) : ''}${p ? `<div style="margin-top:10px">${p}</div>` : ''}</div>`; }).join(''));
+      av.mie.map(o => { const p = inCitta(c, o); return `<div class="box"><div class="voce" style="min-height:58px;border:0"><div style="display:flex;gap:12px;align-items:center">${segno(o.f, COLORI[o.l][0] === '#C62828' ? '#FF8A80' : COLORI[o.l][0], 26)}<div><div style="font-weight:600">${esc(o.f[0].toUpperCase() + o.f.slice(1))}</div><div class="pic">${dove(o)}</div></div></div><span class="bollo" style="background:${COLORI[o.l][0]};color:${COLORI[o.l][1]}">${FEM[o.l][0].toUpperCase() + FEM[o.l].slice(1)}</span></div>${voce('Inizio', momento(o.da))}${voce('Fine', momento(o.a))}${o.em ? voce('Emesso', orario(o.em)) : ''}${p ? `<div style="margin-top:10px">${p}</div>` : ''}${fuoriSettore(c, o) ? `<div class="pic" style="margin-top:10px">${esc(c.nome)} è fuori da questo settore. Lo calcola l’app dalla posizione della città: l’Aeronautica non indica i confini precisi.</div>` : ''}</div>`; }).join(''));
     const secAm = am && `<div class="tit" style="margin-top:6px">Aeronautica Militare</div>${am}<div class="pic">Dicono quanto è forte il fenomeno. Non valutano gli effetti sul territorio e non sostituiscono le allerte della Protezione Civile. Fonte: EUMETNET – <a href="${SITOMA}" target="_blank" rel="noopener" style="text-decoration:underline">MeteoAlarm</a>, dove trovi sempre la situazione più aggiornata: qui può esserci un ritardo.${avvisi ? ' Ultimo controllo: ' + orario(avvisi.preso) + '.' : ''}</div>`;
     const capo = `${indietro}<div><h1>Allerte e avvisi</h1><div class="sub">${esc(c.nome)}</div></div>${secAm}<div style="margin-top:6px"><div class="tit">Protezione Civile</div>${s.boll ? `<div class="pic" style="margin-top:4px">${s.boll[0].toUpperCase() + s.boll.slice(1)}</div>` : ''}${s.zone ? `<div class="pic">Zona: ${s.zone.map(esc).join(' / ')}</div>` : ''}</div>`;
     const riga = (n, t, l) => `<div class="voce" style="min-height:58px"><div><div style="font-weight:600">${n}</div><div class="pic">${t}</div></div><span class="bollo" style="background:${COLORI[l][0]};color:${COLORI[l][1]}">${COLORI[l][2]}</span></div>`;
