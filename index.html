@@ -53,6 +53,19 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #FFC2
 .scena{position:absolute;left:0;top:0;width:100%;padding-top:env(safe-area-inset-top)}
 .hero,.scena{overflow:hidden}
 .scena svg{display:block;width:100%;height:auto}
+.strato{position:absolute;left:0;top:env(safe-area-inset-top);width:100%;will-change:transform;pointer-events:none}
+.scena .strato svg{overflow:visible}
+.taglio{position:absolute;left:0;top:calc(43.5% + env(safe-area-inset-top) * .565);width:100%;overflow:hidden;pointer-events:none}
+.bagliore{height:calc(68% - env(safe-area-inset-top) * .68);background:#fff;opacity:0}
+.mv{animation:var(--n) var(--d) var(--f,linear) var(--r,0s) infinite var(--v,normal)}
+.pausa .mv{animation-play-state:paused}.ferme .mv{animation:none}
+@keyframes scorre{from{transform:translateX(0)}to{transform:translateX(var(--x))}}
+@keyframes cade{from{transform:translate(0,0)}to{transform:translate(var(--x),var(--y))}}
+@keyframes dondola{from{transform:translateY(-.3%) rotate(-2.2deg)}to{transform:translateY(.4%) rotate(2.2deg)}}
+@keyframes brilla{from{opacity:1}to{opacity:.25}}
+@keyframes riflesso{from{transform:scaleX(.9);opacity:.5}to{transform:scaleX(1.08);opacity:.75}}
+@keyframes lampo{0%,40%{opacity:0}42%{opacity:1}46%{opacity:.5}49%{opacity:.95}62%,100%{opacity:0}}
+@keyframes bagliore{0%,40%{opacity:0}42%{opacity:.14}62%,100%{opacity:0}}
 .velo{position:absolute;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) * 1.25);background:linear-gradient(rgba(4,26,42,.5),rgba(4,26,42,.28) 70%,rgba(4,26,42,0))}
 .hero .tondo{background:var(--tasto);color:#fff}
 .hero .tondo.gira{background:#fff}
@@ -501,6 +514,7 @@ function avviso(q) {
 
 /* ===== VERSIONI: a ogni modifica si aggiunge una riga in cima ===== */
 const VERSIONI = [
+  ['2.1', '1 gennaio 2027', 'Sfondo animato: onde, barca, nuvole, pioggia, neve, stelle e lampi. Si può spegnere in fondo alla pagina.'],
   ['2.0', '1 gennaio 2027', 'Nuovo aspetto Orizzonte sul mare, che cambia con l’ora e il tempo. Numero di versione nell’app.'],
   ['1.4', '1 gennaio 2027', 'Orari degli avvisi più chiari e settore della Sicilia confrontato con la città'],
   ['1.3', '31 dicembre 2026', 'Avvisi scaricati ogni 15 minuti'],
@@ -512,6 +526,23 @@ const VERSIONI = [
 /* ===== SCENA "ORIZZONTE SUL MARE" =====
    Colori in quest'ordine: cielo alto, medio, basso, mare, monte chiaro, monte scuro, onda lontana,
    onda vicina, pagina, riquadri, righe, testo secondario, nuvola, ombra della nuvola */
+/* Le animazioni hanno un orologio loro: quando la pagina si ridisegna ripartono dal punto in cui erano.
+   Si fermano da sole dopo 20 secondi, fuori dalla Home, sotto il disegno o con l'app chiusa. */
+let animate = leggi('meteo.animazioni', true), animTot = 0, animDa = null, animFine;
+const ridotto = matchMedia('(prefers-reduced-motion: reduce)');
+const animOra = () => (animTot + (animDa == null ? 0 : performance.now() - animDa)) / 1000;
+function ferma() { clearTimeout(animFine); if (animDa != null) { animTot += performance.now() - animDa; animDa = null; } document.documentElement.classList.add('pausa'); }
+function muovi() {
+  const ok = animate && !ridotto.matches, h = app.querySelector('.hero');
+  document.documentElement.classList.toggle('ferme', !ok);
+  if (!ok || document.hidden || !h || h.getBoundingClientRect().bottom < 60) return ferma();
+  animDa ??= performance.now();
+  document.documentElement.classList.remove('pausa');
+  clearTimeout(animFine); animFine = setTimeout(ferma, 20000);
+}
+// nome, durata in secondi, altre variabili; il ritardo negativo fa riprendere dal punto giusto
+const mv = (n, d, v = '', alt) => `--n:${n};--d:${d.toFixed(2)}s;--r:-${(animOra() % (alt ? d * 2 : d)).toFixed(2)}s;${alt ? '--v:alternate;--f:ease-in-out;' : ''}${v}`;
+const strato = (dentro, stile, classe = 'mv') => `<div class="strato ${classe}" style="${stile}"><svg viewBox="0 0 390 470">${dentro}</svg></div>`;
 const limita = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const mischia = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - t) + parseInt(b.substr(i, 2), 16) * t).toString(16).padStart(2, '0')).join('');
 const fondi = (a, b, t) => a.map((x, i) => mischia(x, b[i], t));
@@ -539,28 +570,27 @@ function tema(c, q, ms = Date.now()) {
   for (let i = 0; i < 12 && peggio(ink) < 4.6; i++) { t[0] = mischia(t[0], scuro ? '#ffffff' : '#06121c', .08); t[1] = mischia(t[1], scuro ? '#ffffff' : '#06121c', .08); }
   return { t, ink, alt, sale, tipo, notte: alt < -.833, tasto: scuro ? '#0c2d38' : t[9] };
 }
-function onde(y, amp, passo, col, op, schiuma) {
-  let d, cr = '', n = Math.ceil(390 / passo) + 2;
-  if (schiuma) {
-    const S = passo * 1.15, A = amp * .85, x0 = -20 - y % 50;
-    d = `M${x0} ${y}`;
-    for (let i = 0; i < n; i++) {
+function onde(y, amp, passo, col, op, schiuma, sec, verso = 1) {
+  const S = schiuma ? passo * 1.15 : passo, x0 = -S * 1.5 - y % 30, n = Math.ceil(390 / S) + 4, A = schiuma ? amp * .85 : amp;
+  let d = `M${x0} ${y}`, cr = '';
+  for (let i = 0; i < n; i++) {
+    if (schiuma) {
       d += `c${.4 * S} 0 ${.5 * S} ${-A} ${.72 * S} ${-A} ${.02 * S} ${.5 * A} ${.1 * S} ${A} ${.28 * S} ${A}`;
       cr += `M${(x0 + i * S + .52 * S).toFixed(1)} ${(y - .8 * A).toFixed(1)}q${(.09 * S).toFixed(1)} ${(-.2 * A).toFixed(1)} ${(.2 * S).toFixed(1)} ${(-.2 * A).toFixed(1)}`;
-    }
-  } else { d = `M-20 ${y}`; for (let i = 0; i < n; i++) d += `c${.35 * passo} ${-amp} ${.65 * passo} ${-amp} ${passo} 0`; }
-  return `<path d="${d}V472H-90Z" fill="${col}" opacity="${op}"/>` + (cr ? `<path d="${cr}" fill="none" stroke="#dfeaec" stroke-width="5" stroke-linecap="round" opacity="${schiuma}"/>` : '');
+    } else d += `c${.35 * S} ${-A} ${.65 * S} ${-A} ${S} 0`;
+  }
+  return strato(`<path d="${d}V480H${x0}Z" fill="${col}" opacity="${op}"/>` + (cr ? `<path d="${cr}" fill="none" stroke="#dfeaec" stroke-width="5" stroke-linecap="round" opacity="${schiuma}"/>` : ''), mv('scorre', sec, `--x:${(verso * S / 3.9).toFixed(3)}%`));
 }
 const nube = (x, y, s, a, b, op = 1) => `<g transform="translate(${x} ${y}) scale(${s})" opacity="${op}"><path d="M30 60C6 60 0 40 16 32 14 14 36 6 48 16 60-6 96-2 100 20 122 14 138 30 132 46 134 56 126 60 118 60Z" fill="${a}"/><path d="M8 52h124c-1 6-7 9-14 9H28C18 61 11 58 8 52Z" fill="${b}"/></g>`;
 const STELLE = [[206, 34, 1.6], [250, 62, 1.2], [284, 28, 1.8], [190, 96, 1.3], [222, 142, 1.8], [352, 106, 1.4], [366, 178, 1.7], [196, 196, 1.2], [246, 214, 1.5], [330, 222, 1.2], [20, 216, 1.3], [120, 218, 1.5], [160, 176, 1.1], [374, 246, 1.2], [290, 246, 1]].map(s => `<circle cx="${s[0]}" cy="${s[1]}" r="${s[2]}"/>`).join('');
-const GOCCE = [[190, 236], [222, 250], [306, 240], [276, 262], [60, 216], [334, 256], [130, 226], [250, 232], [206, 290], [30, 232], [292, 304], [366, 236], [160, 270], [96, 206], [350, 300], [240, 300], [110, 280]];
 function scena(c, q, T, ms = Date.now()) {
   const { t, alt, sale, tipo } = T, o = q?.ora || {}, chiuso = ['coperto', 'nebbia', 'pioggia', 'neve', 'temporale'].includes(tipo), coperto = ['pioggia', 'neve', 'temporale', 'coperto'].includes(tipo);
   const s = sole(c, q ? q.d.off : 3600, q ? q.oggi : giornoRoma()), fr = s.alba && s.tram ? limita((ms - s.alba) / (s.tram - s.alba)) : .5;
   const alto = (a, m) => 306 - 185 * limita(a / m, -.4, 1), sx = 215 + 115 * fr, sy = alto(alt, 32), oro = limita((alt - 2) / 12);
-  let dietro = '', lx = sx, luce = '';
+  let dietro = '', stelle = '', nuvole = '', lx = sx, luce = '';
+  const vn = limita((o.v || 0) / 60), vola = (x, d, k) => strato(x, mv('scorre', d * (1 - .55 * vn), `--x:${(k * (1 + vn)).toFixed(1)}%`, 1));
   const buio = limita((-alt - 4) / 6);
-  if (buio && !chiuso) dietro += `<g fill="#fff" opacity="${(buio * (tipo === 'poco' ? .5 : 1)).toFixed(2)}">${STELLE}</g>`;
+  if (buio && !chiuso) [0, 1, 2].forEach(k => { const g = `<g fill="#fff" opacity="${(buio * (tipo === 'poco' ? .5 : 1)).toFixed(2)}">${STELLE.match(/<circle[^>]*>/g).filter((_, i) => i % 3 === k).join('')}</g>`; if (k) stelle += strato(g, mv('brilla', k === 1 ? 2.7 : 4.1, '', 1)); else dietro += g; });
   if (alt > -4 && !chiuso) {
     const disco = mischia(sale ? '#fff1d6' : '#fff3d2', '#fff2b8', oro), alone = mischia(sale ? '#ffe0c2' : '#ffdf9e', '#fff3c4', oro);
     dietro += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${(72 - 10 * oro).toFixed(1)}" fill="${alone}" opacity=".45"/><circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${(42 - 4 * oro).toFixed(1)}" fill="${disco}"/>`;
@@ -576,20 +606,31 @@ function scena(c, q, T, ms = Date.now()) {
     }
   }
   const [a, b] = [t[12], t[13]], a2 = mischia(a, t[0], .35), b2 = mischia(b, t[0], .35);
-  if (tipo === 'quasi') dietro += nube(262, 214, .6, a, b);
-  if (tipo === 'poco') dietro += nube(246, 150, .85, a, b) + nube(206, 222, .5, a, b) + nube(326, 222, .45, a, b);
-  if (coperto) dietro += nube(206, 92, 1.3, a2, b2) + nube(-46, 180, 1.1, a2, b2) + nube(146, 146, 1.1, mischia(a, t[0], .15), b) + (tipo === 'temporale' ? '<path d="M268 196l-26 52h20l-12 50 42-64h-22l18-38Z" fill="#ffdc6b"/>' : '') + nube(236, 128, 1.25, a, b);
+  if (tipo === 'quasi') nuvole = vola(nube(262, 214, .6, a, b), 26, -5);
+  if (tipo === 'poco') nuvole = vola(nube(246, 150, .85, a, b), 30, -5) + vola(nube(206, 222, .5, a, b) + nube(326, 222, .45, a, b), 21, 6);
+  if (coperto) nuvole = vola(nube(206, 92, 1.3, a2, b2) + nube(-46, 180, 1.1, a2, b2), 34, 4) + vola(nube(146, 146, 1.1, mischia(a, t[0], .15), b), 27, -4) +
+    (tipo === 'temporale' ? strato('<path d="M268 196l-26 52h20l-12 50 42-64h-22l18-38Z" fill="#ffdc6b"/>', mv('lampo', 7) + 'will-change:opacity') : '') + vola(nube(236, 128, 1.25, a, b), 38, -3);
   const v = o.v || 0, h = o.o || 0, amp = Math.round(limita(Math.max(6 + v * .35, 6 + h * 9), 6, 32)), mosso = v >= 38 || h >= 1.5 || tipo === 'temporale', sch = mosso ? (T.notte ? .5 : .95) : 0;
   const A = mosso ? Math.max(amp, 24) : amp;
   // stagione: colline più verdi d'inverno, dorate d'estate
   const estate = alt > 0 ? limita((altezza(solePos, s.mezzo || ms, c) - 45) / 30) * .55 : 0, m1 = mischia(t[4], '#a99f62', estate), m2 = mischia(t[5], '#8c8450', estate);
   let davanti = '';
-  if (tipo === 'pioggia' || tipo === 'temporale') davanti = `<path d="${GOCCE.slice(0, tipo === 'temporale' || o.mm > 4 ? 17 : o.mm >= 1 ? 12 : 7).map(p => `M${p[0]} ${p[1]}l-9 26`).join('')}" stroke="${T.notte ? '#9db4c2' : '#e1ebee'}" stroke-width="2.5" stroke-linecap="round" opacity=".75"/>`;
-  if (tipo === 'neve') davanti = `<g fill="#fff">${GOCCE.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5"/>`).join('')}</g>`;
-  if (tipo === 'nebbia') davanti = [[-30, 240, 260], [120, 262, 300], [-20, 288, 330], [90, 316, 330], [-40, 344, 300]].map(p => `<rect x="${p[0]}" y="${p[1]}" width="${p[2]}" height="18" rx="9" fill="${mischia(t[2], '#ffffff', T.notte ? .12 : .4)}" opacity=".6"/>`).join('');
-  const bx = lx < 262 ? 312 : 200, vela = mischia('#ffffff', t[2], T.notte ? .55 : .04), barca = mosso ? '' : `<g transform="translate(${bx} 350)"><path d="M8 0L30-42V0Z" fill="${vela}"/><path d="M34 0V-34L50 0Z" fill="${mischia('#f2d3a6', t[2], T.notte ? .6 : .1)}"/><path d="M0 4h54l-9 12H10Z" fill="${mischia('#b5412c', t[7], T.notte ? .75 : .2)}"/>${T.notte ? '<circle cx="31" cy="-42" r="3" fill="#ffd27a"/>' : ''}</g>`;
+  const pezzo = (x, stile) => `<div class="taglio"><div class="mv" style="will-change:transform;${stile}"><svg viewBox="0 0 390 140" style="overflow:visible">${x}</svg></div></div>`;
+  if (tipo === 'pioggia' || tipo === 'temporale') {
+    // un blocco di gocce alto 130, ripetuto in diagonale: scorre di un blocco e ricomincia
+    const quante = tipo === 'temporale' || o.mm > 4 ? 30 : o.mm >= 1 ? 20 : 12, q1 = Array.from({ length: quante }, (_, i) => [Math.round(i * .7549 % 1 * 480) - 10, Math.round(i * .5698 % 1 * 130)]);
+    davanti = pezzo(`<path d="${[-1, 0, 1].map(k => q1.map(p => `M${p[0] - 45 * k} ${p[1] + 130 * k}l-8 23`).join('')).join('')}" stroke="${T.notte ? '#9db4c2' : '#e1ebee'}" stroke-width="2.5" stroke-linecap="round" opacity=".7"/>`, mv('cade', (o.mm > 4 || tipo === 'temporale' ? .92 : 1.1), `--x:${(-45 / 3.9).toFixed(2)}%;--y:${(130 / 1.4).toFixed(2)}%`));
+  }
+  if (tipo === 'neve') davanti = [[0, 9, 3.6], [1, 13, 2.5]].map(([k, sec, rg]) => pezzo(`<g fill="#fff">${[-1, 0, 1].map(f => Array.from({ length: 13 }, (_, i) => `<circle cx="${(i * 113 + k * 50) % 440 - 20 * f}" cy="${(i * 47 + k * 30) % 130 + 130 * f}" r="${rg}"/>`).join('')).join('')}</g>`, mv('cade', sec, `--x:${(-20 / 3.9).toFixed(2)}%;--y:${(130 / 1.4).toFixed(2)}%`))).join('');
+  if (tipo === 'nebbia') davanti = [[-30, 240, 260], [120, 262, 300], [-20, 288, 330], [90, 316, 330], [-40, 344, 300]].map((p, i) => vola(`<rect x="${p[0]}" y="${p[1]}" width="${p[2]}" height="18" rx="9" fill="${mischia(t[2], '#ffffff', T.notte ? .12 : .4)}" opacity=".6"/>`, 16 + i * 3, i % 2 ? -9 : 9)).join('');
+  const bx = lx < 262 ? 312 : 200, vela = mischia('#ffffff', t[2], T.notte ? .55 : .04), barca = mosso ? '' : strato(`<g transform="translate(${bx} 350)"><path d="M8 0L30-42V0Z" fill="${vela}"/><path d="M34 0V-34L50 0Z" fill="${mischia('#f2d3a6', t[2], T.notte ? .6 : .1)}"/><path d="M0 4h54l-9 12H10Z" fill="${mischia('#b5412c', t[7], T.notte ? .75 : .2)}"/>${T.notte ? '<circle cx="31" cy="-42" r="3" fill="#ffd27a"/>' : ''}</g>`, mv('dondola', 3.4 - 1.4 * limita(v / 38), `transform-origin:${((bx + 27) / 3.9).toFixed(1)}% 77%`, 1));
   const lumi = T.notte ? '<g fill="#ffd27a"><circle cx="82" cy="304" r="2"/><circle cx="98" cy="306" r="2"/><circle cx="112" cy="303" r="2"/><circle cx="126" cy="307" r="2"/><circle cx="142" cy="306" r="2"/></g>' : '';
-  return `<div class="scena" style="background:${t[0]}"><svg viewBox="0 0 390 470" aria-hidden="true"><defs><linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t[0]}"/><stop offset=".6" stop-color="${t[1]}"/><stop offset="1" stop-color="${t[2]}"/></linearGradient><linearGradient id="gm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t[3]}"/><stop offset="1" stop-color="${t[8]}"/></linearGradient></defs><rect width="390" height="330" fill="url(#gc)"/>${dietro}<path d="M0 282C26 270 40 240 70 236c22-3 30 14 48 20 24 8 40 30 74 60H0Z" fill="${m1}"/><path d="M0 282C26 270 40 240 70 236c-10 24-22 50-26 80H0Z" fill="${m2}"/>${lumi}<rect y="312" width="390" height="159" fill="url(#gm)"/>${luce && !mosso ? `<path d="M${(lx - 38).toFixed(1)} 321h76m-68 12h60m-72 13h84" stroke="${luce}" stroke-width="5" stroke-linecap="round" opacity=".65"/>` : ''}${onde(356, A, 66, t[6], .8, sch)}${barca}${onde(398, A * 1.2, 80, t[7], 1, sch)}${onde(446, A * (mosso ? 1.1 : 1.35), 98, t[8], 1, sch)}<rect y="446" width="390" height="25" fill="${t[8]}"/>${davanti}</svg></div><div class="velo"></div>`;
+  const sec = k => k / (.55 + Math.min(v, 20) / 22 + limita(v - 20, 0, 50) * .008), verso = mosso ? [1, 1, 1] : [1, -1, 1];
+  const fermo = x => `<div class="strato"><svg viewBox="0 0 390 470" aria-hidden="true">${x}</svg></div>`;
+  return `<div class="scena" aria-hidden="true" style="background:${t[0]}"><svg viewBox="0 0 390 470"><defs><linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t[0]}"/><stop offset=".6" stop-color="${t[1]}"/><stop offset="1" stop-color="${t[2]}"/></linearGradient><linearGradient id="gm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t[3]}"/><stop offset="1" stop-color="${t[8]}"/></linearGradient></defs><rect width="390" height="330" fill="url(#gc)"/>${dietro}</svg>${stelle}${nuvole}${tipo === 'temporale' ? `<div class="strato bagliore mv" style="${mv('bagliore', 7)}will-change:opacity"></div>` : ''}` +
+    fermo(`<path d="M0 282C26 270 40 240 70 236c22-3 30 14 48 20 24 8 40 30 74 60H0Z" fill="${m1}"/><path d="M0 282C26 270 40 240 70 236c-10 24-22 50-26 80H0Z" fill="${m2}"/>${lumi}<rect y="312" width="390" height="159" fill="url(#gm)"/>`) +
+    (luce && !mosso ? strato(`<path d="M${(lx - 38).toFixed(1)} 321h76m-68 12h60m-72 13h84" stroke="${luce}" stroke-width="5" stroke-linecap="round"/>`, mv('riflesso', 2.6, `opacity:.65;transform-origin:${(lx / 3.9).toFixed(1)}% 70%`, 1)) : '') +
+    onde(356, A, 66, t[6], .8, sch, sec(9), verso[0]) + barca + onde(398, A * 1.2, 80, t[7], 1, sch, sec(8), verso[1]) + onde(446, A * (mosso ? 1.1 : 1.35), 98, t[8], 1, sch, sec(7), verso[2]) + davanti + '</div><div class="velo"></div>';
 }
 function frase(q, notte) { // la previsione in una riga
   const av = avviso(q);
@@ -695,7 +736,7 @@ const PAGINE = {
     const T = tema(c, q), nav = `<nav class="nav" aria-label="Città preferite"><div class="scorri chips">${elenco.map(x => { const w = quadro(x), on = id(x) === attiva; return `<button class="chip${on ? ' on' : ''}" aria-pressed="${on}" data-a="citta" data-v="${id(x)}">${esc(x.nome)}${w ? ' ' + g0(w.ora.T) : ''}</button>`; }).join('')}</div><a class="tondo" href="#/citta" aria-label="Le mie città">${svg('M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', '#fff', 20)}</a></nav>`;
     const quando = d ? orario(d.preso) : '', agg = gira ? 'Aggiorno i dati…' : d ? (/^\d\d:/.test(quando) ? 'Aggiornato alle ' + quando : 'Ultimo aggiornamento: ' + quando) : '&nbsp;';
     const hero = `<section class="hero">${scena(c, q, T)}<div class="testo"><div class="riga" style="align-items:flex-start"><div><h1 style="font-size:26px">${esc(c.nome)}</h1><p style="margin:4px 0 0;font-size:14px;font-weight:600">${agg}</p></div><button class="tondo${gira ? ' gira' : ''}" data-a="aggiorna" aria-label="Aggiorna">${svg('M20 11a8 8 0 1 0-2.300 6.300M20 5v6h-6', gira ? '#14253D' : '#fff', 21, 2.2, `style="animation-delay:-${Date.now() % 1000}ms"`)}</button></div>${q ? `<div class="gradi">${g0(q.ora.T)}</div><p style="margin:0;font-size:15px;font-weight:600">Max ${g0(q.giorni[0].max)}, min ${g0(q.giorni[0].min)}</p>` : ''}</div></section>`;
-    const versione = `<div><a class="ver" href="#/versioni">Versione ${VERSIONI[0][0]}${svg('M9 5l7 7-7 7', '#fff', 15, 2.6)}</a></div>`;
+    const versione = `<div><button class="ver" style="text-decoration:none;font-size:14px;color:#fff" data-a="animazioni" aria-pressed="${animate}">${ridotto.matches ? 'Animazioni ferme: Riduci movimento è attivo' : 'Animazioni: ' + (animate ? 'attive' : 'spente')}</button><a class="ver" href="#/versioni">Versione ${VERSIONI[0][0]}${svg('M9 5l7 7-7 7', '#fff', 15, 2.6)}</a></div>`;
     if (!q) return hero + riquadroAllerte(c) + `<div class="box" style="text-align:center;padding:40px 16px">${inCorso[attiva] || !errori[attiva] ? 'Carico le previsioni…' : 'Non riesco a scaricare i dati.<br>Controlla la connessione.<br><br><button class="chip on" data-a="aggiorna">Riprova</button>'}</div>` + nav + `<div class="pie">${versione}</div>`;
     const o = q.ora, nt = q.notte(o.t), s = sole(c, q.d.off, q.oggi), resto = q.giorni[0].ore.filter(x => x.t >= o.t);
     const mm = resto.reduce((a, x) => a + (x.mm || 0), 0), pr = maxDi(resto.map(x => x.pr)), ev = inEvidenza(q, s, T, mm);
@@ -808,6 +849,7 @@ function disegna() {
   if (!cambio) { const o = document.getElementById('ore'); if (o) o.scrollLeft = oreX; scrollTo(0, y); }
   else if (!stessa) scrollTo(0, pag === 'home' ? scrollHome : 0);
   vista = nuova;
+  if (cambio) muovi();
 }
 const trova = k => elenco.find(c => id(c) === k);
 let risultati = [], giro = 0, attesa;
@@ -816,6 +858,7 @@ const AZIONI = {
   cambiagiorno(v) { passi--; location.replace('#/' + v); },
   citta(v) { attiva = v; disegna(); aggiorna(citta()); },
   apri(v) { attiva = v; scrollHome = 0; AZIONI.indietro(); aggiorna(citta()); },
+  animazioni() { animate = !animate; salva('meteo.animazioni', animate); disegna(); muovi(); },
   aggiorna() { if (!tutte) aggiornaTutte(true); },
   stella(v) { const c = trova(v); elenco = [c, ...elenco.filter(x => x !== c)]; salva('meteo.citta', elenco); disegna(); },
   togli(v) { const c = trova(v); if (elenco.length < 2 || !confirm('Togliere ' + c.nome + ' dalle tue città?')) return; elenco = elenco.filter(x => x !== c); if (attiva === v) attiva = id(elenco[0]); salva('meteo.citta', elenco); vista = 'citta/0/' + attiva; disegna(); },
@@ -864,8 +907,10 @@ if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) {
   });
   document.addEventListener('touchcancel', () => { ty = null; if (!aggiornando) mostra(-120, '', true); });
 }
+['pointerdown', 'scroll'].forEach(e => addEventListener(e, muovi, { passive: true }));
+ridotto.addEventListener?.('change', () => { disegna(); muovi(); });
 addEventListener('hashchange', () => { passi++; disegna(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { disegna(); aggiornaTutte(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { disegna(); aggiornaTutte(); } muovi(); });
 setInterval(() => { if (!document.hidden) { disegna(); aggiornaTutte(); } }, 60000);
 disegna();
 aggiornaTutte();
